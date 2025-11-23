@@ -18,7 +18,7 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "bestaudio/best",
+        "format": "bestaudio[acodec=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -28,15 +28,12 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
+        "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
         "extract_flat": False,
         "age_limit": None,
         "geo_bypass": True,
-        "postprocessors": [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "mp3",
-            "preferredquality": "192",
-        }],
+        "preferredquality": "best",
     }
 
     @classmethod
@@ -54,12 +51,17 @@ def select_audio_url(info: Dict) -> str:
     if "formats" in info:
         audio_formats = [f for f in info["formats"] if f.get("acodec") != "none" and f.get("vcodec") == "none"]
         if audio_formats:
-            best_audio = max(audio_formats, key=lambda f: f.get("abr", 0) or 0)
+            opus_formats = [f for f in audio_formats if f.get("acodec") == "opus"]
+            if opus_formats:
+                best_audio = max(opus_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+                return best_audio.get("url", "")
+            
+            best_audio = max(audio_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
             return best_audio.get("url", "")
         
         formats_with_audio = [f for f in info["formats"] if f.get("acodec") != "none"]
         if formats_with_audio:
-            best_format = max(formats_with_audio, key=lambda f: f.get("abr", 0) or 0)
+            best_format = max(formats_with_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
             return best_format.get("url", "")
     
     return ""
@@ -165,7 +167,7 @@ class GuildPlayer:
                 f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
                 f'-user_agent "{USER_AGENT}"'
             ),
-            'options': '-vn -b:a 192k'
+            'options': '-vn'
         }
         
         return discord.FFmpegPCMAudio(
