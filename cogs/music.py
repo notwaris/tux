@@ -19,8 +19,8 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        # CHANGED: Force progressive audio (avoiding m3u8/dash manifests which cause 403s)
-        "format": "bestaudio[protocol^=http][protocol!=m3u8]/bestaudio/best",
+        # FIX: Changed to generic 'bestaudio' to allow m3u8/dash streams
+        "format": "bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -30,12 +30,12 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
-        "cookiefile": "cookies.txt",
+        "cookiefile": "cookies.txt", # Ensure this file exists in your bot folder
         "user_agent": USER_AGENT,
-        # CHANGED: optimization args to avoid throttling
         "extractor_args": {
             "youtube": {
-                "player_skip": ["js", "configs", "hls"],
+                # FIX: Removed 'hls' from skip to allow streaming manifests
+                "player_skip": ["js", "configs"],
                 "player_client": ["android", "web"]
             }
         }
@@ -149,8 +149,7 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        # Pass User-Agent AND Referer to make FFmpeg look like a browser
-        # Also added reconnect_on_http_error to retry if 403 happens
+        # FFmpeg options to handle stream reconnection (essential for m3u8/dash)
         ffmpeg_options = {
             'before_options': (
                 f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
