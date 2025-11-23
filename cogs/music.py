@@ -18,7 +18,6 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "ba*",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -35,7 +34,7 @@ class YTDL:
         "geo_bypass": True,
         "extractor_args": {
             "youtube": {
-                "player_client": ["ios", "android_creator"],
+                "player_client": ["ios"],
             }
         }
     }
