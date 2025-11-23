@@ -28,6 +28,7 @@ class YTDL:
         "ignoreerrors": False,
         "logtostderr": False,
         "user_agent": USER_AGENT,
+        "cookiefile": "cookies.txt",
         "geo_bypass": True,
         "extractor_args": {
             "youtube": {
