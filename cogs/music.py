@@ -9,6 +9,8 @@ from discord.ext import commands
 import yt_dlp
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
 
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+
 try:
     discord.opus.load_opus_library('libopus.so.0')
 except Exception:
@@ -28,7 +30,7 @@ class YTDL:
         "ignoreerrors": False,
         "logtostderr": False,
         "cookiefile": "cookies.txt",
-        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+        "user_agent": USER_AGENT,
     }
 
     @classmethod
@@ -152,11 +154,11 @@ class GuildPlayer:
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
         ffmpeg_options = {
-            'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
-            'options': '-vn -b:a 320k -ar 48000 -ac 2 -bufsize 6000k'
+            'before_options': f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -user_agent "{USER_AGENT}"',
+            'options': '-vn'
         }
         
-        return await discord.FFmpegOpusAudio.from_probe(
+        return discord.FFmpegPCMAudio(
             track.audio_url,
             executable='/usr/bin/ffmpeg',
             **ffmpeg_options
