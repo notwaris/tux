@@ -1,1 +1,17 @@
+# Netscape HTTP Cookie File
+# https://curl.haxx.se/rfc/cookie_spec.html
+# This is a generated file! Do not edit.
 
+.youtube.com    TRUE    /    TRUE    1798469123    PREF    f6=40000000&tz=Asia.Calcutta&f5=30000&f7=150
+.youtube.com    TRUE    /    TRUE    1797084431    __Secure-3PAPISID    tJQCHC9nFoY4T9td/AkfobM3iae_Z-3X6n
+.youtube.com    TRUE    /    TRUE    1797084431    __Secure-3PSID    g.a0003AhdNo-Je8UHVz5ouXNNVghp1UJjQddW9jH2l4MzhL_JSb2xqj4BK1MikCWhck74rsJ3nwACgYKASUSARUSFQHGX2Miv5Nqu9nvHBDUHxkNgpUPPRoVAUF8yKpq0r_YzQhTATnmXVE4LNUA0076
+.youtube.com    TRUE    /    TRUE    1797084431    LOGIN_INFO    AFmmF2swRgIhAIygbNFwItx2gDn9QKKCcsMynYlAQfd2UTos4jZd8vZ5AiEAuoRPxxq0rY0auaNlTioxDHHtxGy70GSnRDAc4XwMl80:QUQ3MjNmekN4LTZ5OHBzc1o3Wl9URWJROTVqcjFSUXdvbFB3Q0FwbF9NWHZ1OEVwWXp2Sl9CVHl1NE5Eb0Z2cHBmZFBCM21vbTNZMmdVYm1ZZkZxcWhucjllYkM1eXF6OWV4bmx5eGYwZXdaUFJJTS1jTjBjaW9pdVV4Z21UWmRfakE4OEttQU5ZTzA2RnhMWGFzeFNvZU1ud1VhRnhEZkxB
+.youtube.com    TRUE    /    TRUE    1795444751    __Secure-1PSIDTS    sidts-CjQBwQ9iI2RR_UblxRU1IlrEEJfMq9vrZeDxlje21r8YhUaiqYPFRVtx05XlpMKH7fueBEznEAA
+.youtube.com    TRUE    /    TRUE    1795444751    __Secure-3PSIDTS    sidts-CjQBwQ9iI2RR_UblxRU1IlrEEJfMq9vrZeDxlje21r8YhUaiqYPFRVtx05XlpMKH7fueBEznEAA
+.youtube.com    TRUE    /    FALSE    1763909130    ST-xuwub9    session_logininfo=AFmmF2swRgIhAIygbNFwItx2gDn9QKKCcsMynYlAQfd2UTos4jZd8vZ5AiEAuoRPxxq0rY0auaNlTioxDHHtxGy70GSnRDAc4XwMl80%3AQUQ3MjNmekN4LTZ5OHBzc1o3Wl9URWJROTVqcjFSUXdvbFB3Q0FwbF9NWHZ1OEVwWXp2Sl9CVHl1NE5Eb0Z2cHBmZFBCM21vbTNZMmdVYm1ZZkZxcWhucjllYkM1eXF6OWV4bmx5eGYwZXdaUFJJTS1jTjBjaW9pdVV4Z21UWmRfakE4OEttQU5ZTzA2RnhMWGFzeFNvZU1ud1VhRnhEZkxB
+.youtube.com    TRUE    /    TRUE    1795445128    __Secure-3PSIDCC    AKEyXzUO1unlRnLHI6Vd4s85cj16oPCS5Xe2eSICYm2OcP2Gi8_JrFYQ7qrpqyVROSh_XL8rVA
+.youtube.com    TRUE    /    TRUE    1779461116    VISITOR_INFO1_LIVE    1s48dXcawuc
+.youtube.com    TRUE    /    TRUE    1779461116    VISITOR_PRIVACY_METADATA    CgJJThIEGgAgVw%3D%3D
+.youtube.com    TRUE    /    TRUE    1779451999    __Secure-YNID    13.YT=OzTSaDAsTyKf9FxBE_jBH34VGK3gnvK9Gx_41UtI7-jRBCUUeSC5skKa76pWMWU5sN8B0c6lnNiKGNhC1Z8FPbhfcmIYpELz_YDos6JrYAf6Lecn4L01xFppGYyRQDZSqdzRjU-loXTaZDPZDs_MUwtJzDhEf8DA_QTOCQm9UPl6PKb5FIqidqpvMXg98s4lkUpVwiJVAlGRszpQZrmmp0nv6F7WT9Qo_GeO8xofTrqO8uSDNaizqdR_GU3xb8LW9ckM1QRpAAYAlAxHP8gmCG77aKRjgUAPQtiU2DfTguTqaxc-W6A-y5N5tLiWf0h5U6ANt7krFHpqhIHEif0tCA
+.youtube.com    TRUE    /    TRUE    1779451999    __Secure-ROLLOUT_TOKEN    CMv17eft996hCBDc2NTYkZmQAxiCwP7Gn4iRAw%3D%3D
+.youtube.com    TRUE    /    TRUE    0    YSC    IlZx0i_MD2E
