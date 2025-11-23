@@ -7,18 +7,18 @@ from typing import Dict, Optional
 from dataclasses import dataclass
 from discord.ext import commands
 import yt_dlp
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 try:
-    discord.opus.load_opus_library('libopus.so.0')
+    discord.opus.load_opus('libopus.so.0')
 except Exception:
     pass
 
 class YTDL:
     ydl_opts = {
-        "format": "bestaudio[abr>=256]/bestaudio/best",
+        "format": "bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -26,6 +26,9 @@ class YTDL:
         "skip_download": True,
         "source_address": "0.0.0.0",
         "extract_flat": False,
+        "nocheckcertificate": True,
+        "ignoreerrors": False,
+        "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
     }
@@ -38,38 +41,20 @@ class YTDL:
 def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
-    
-    direct_url = info.get("url", "")
-    if direct_url and "manifest.googlevideo.com" not in direct_url and ".m3u8" not in direct_url:
-        if not info.get("is_live"):
-            return direct_url
-    
+    if "url" in info and info.get("is_live"):
+        return info["url"]
     formats = info.get("formats") or []
-    best_url = ""
+    best_url = info.get("url") or ""
     best_score = -1
-    
     for f in formats:
-        url = f.get("url", "")
-        if not url:
-            continue
-        if "manifest.googlevideo.com" in url or ".m3u8" in url or "playlist" in url:
-            continue
-            
         acodec = f.get("acodec") or ""
-        if acodec in ("none", ""):
+        if acodec == "none":  
             continue
-        
-        protocol = f.get("protocol", "")
-        if not protocol or protocol in ["m3u8", "m3u8_native", "http_dash_segments"]:
-            continue
-            
         abr = f.get("abr") or f.get("tbr") or 0
         score = float(abr)
-        
-        if score > best_score:
+        if score > best_score and f.get("protocol"):
             best_score = score
-            best_url = url
-    
+            best_url = f.get("url") or best_url
     return best_url
 
 def format_duration(seconds: Optional[int]) -> str:
@@ -151,28 +136,32 @@ class GuildPlayer:
             
             try:
                 source = await self._make_source(track)
-                vc.play(source, after=lambda e: self.bot.loop.call_soon_threadsafe(self.next_event.set))
-                if vc.source:
-                    vc.source.volume = self.volume
             except Exception as e:
-                print(f"[ERROR] Player Loop Error: {e}")
+                print(f"[ERROR] Could not play {track.title}: {e}")
                 self.current = None
-                self.next_event.set()
                 continue
 
+            def _after(e):
+                self.bot.loop.call_soon_threadsafe(self.next_event.set)
+
+            vc.play(source, after=_after)
             await self.next_event.wait()
             
             if not self.looping:
                 self.current = None
             
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
+        ffmpeg_options = {
+            'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
+            'options': '-vn -b:a 320k -ar 48000 -ac 2 -bufsize 6000k',
+            'executable': 'ffmpeg'
+        }
+        
         return await discord.FFmpegOpusAudio.from_probe(
             track.audio_url,
-            executable="ffmpeg",
-            before_options="-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
-            options="-vn -b:a 320k -threads 2",
+            **ffmpeg_options
         )
 
     async def skip(self):
@@ -208,7 +197,7 @@ class Music(commands.Cog):
         self.players: Dict[int, GuildPlayer] = {}
         self.session = aiohttp.ClientSession()
         
-        self.font_title = self.load_font("qhairo-regular.otf", 38) or ImageFont.load_default()
+        self.font_title = self.load_font("font_bold.ttf", 65) or ImageFont.load_default()
         self.font_detail = self.load_font("font_reg.ttf", 35) or ImageFont.load_default()
         self.font_small = self.load_font("font_reg.ttf", 25) or ImageFont.load_default()
 
@@ -244,6 +233,7 @@ class Music(commands.Cog):
 
     async def generate_track_image(self, track: Track, status_text: str):
         W, H = 1000, 400
+        
         img = Image.new('RGB', (W, H), color=(10, 10, 10))
         
         thumb_img = None
@@ -258,6 +248,7 @@ class Music(commands.Cog):
         if thumb_img:
             bg_layer = thumb_img.resize((W, H), Image.Resampling.LANCZOS)
             bg_layer = bg_layer.filter(ImageFilter.GaussianBlur(40))
+            
             overlay = Image.new('RGBA', (W, H), (0, 0, 0, 180))
             img.paste(bg_layer, (0, 0))
             img.paste(overlay, (0, 0), overlay)
@@ -275,16 +266,20 @@ class Music(commands.Cog):
             img.paste(main_thumb, (40, 40), main_thumb)
         
         draw = ImageDraw.Draw(img)
+        
         text_x = 400
         
         draw.text((text_x, 50), status_text.upper(), font=self.font_small, fill=(255, 100, 100))
+        
         title = track.title
         if len(title) > 28:
             title = title[:28] + "..."
+        
         draw.text((text_x, 90), title, font=self.font_title, fill=(255, 255, 255))
         
         req_name = track.requester.display_name if track.requester else "Auto"
         draw.text((text_x, 180), f"Requested by {req_name}", font=self.font_detail, fill=(200, 200, 200))
+        
         duration = format_duration(track.duration)
         draw.text((text_x, 230), f"Duration: {duration}", font=self.font_detail, fill=(200, 200, 200))
         
@@ -292,6 +287,7 @@ class Music(commands.Cog):
         bar_y = 320
         bar_w = 550
         bar_h = 8
+        
         draw.rectangle((bar_x, bar_y, bar_x + bar_w, bar_y + bar_h), fill=(60, 60, 60), width=0)
         draw.rectangle((bar_x, bar_y, bar_x + (bar_w // 3), bar_y + bar_h), fill=(255, 255, 255), width=0)
         draw.ellipse((bar_x + (bar_w // 3) - 6, bar_y - 2, bar_x + (bar_w // 3) + 6, bar_y + 10), fill=(255, 255, 255))
@@ -305,6 +301,7 @@ class Music(commands.Cog):
     async def join(self, ctx: commands.Context):
         if not ctx.author.voice or not ctx.author.voice.channel:
             return await ctx.send("❌ You must be in a voice channel.")
+        
         player = self.get_player(ctx.guild)
         try:
             await player.ensure_voice(ctx.author.voice.channel)
@@ -334,13 +331,11 @@ class Music(commands.Cog):
             return await msg.edit(content="❌ Could not resolve audio stream.")
             
         await player.add(track)
+        
         status = "NOW PLAYING" if player.current is None else "QUEUED"
-        try:
-            img_file = await self.generate_track_image(track, status)
-            await msg.delete()
-            await ctx.send(file=img_file)
-        except Exception:
-            await msg.edit(content=f"✅ Added **{track.title}** to queue.")
+        img_file = await self.generate_track_image(track, status)
+        await msg.delete()
+        await ctx.send(file=img_file)
 
     @commands.command()
     async def pause(self, ctx: commands.Context):
@@ -398,6 +393,7 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         if not player.current:
             return await ctx.send("❌ Nothing is playing.")
+        
         status = "NOW PLAYING (LOOP)" if player.looping else "NOW PLAYING"
         img_file = await self.generate_track_image(player.current, status)
         await ctx.send(file=img_file)
@@ -407,9 +403,11 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         if not 0 <= vol <= 100:
             return await ctx.send("❌ Volume must be between 0 and 100.")
+        
         player.volume = vol / 100
         if ctx.guild.voice_client and ctx.guild.voice_client.source:
             ctx.guild.voice_client.source.volume = player.volume
+            
         await ctx.send(f"🔊 Volume set to **{vol}%**")
 
     @commands.command(aliases=["l"])
@@ -417,6 +415,7 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         if not player.current:
              return await ctx.send("❌ Nothing playing to loop.")
+        
         player.looping = not player.looping
         status = "Enabled" if player.looping else "Disabled"
         await ctx.send(f"🔁 Loop **{status}**")
