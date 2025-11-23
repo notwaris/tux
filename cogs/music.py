@@ -3,12 +3,13 @@ import asyncio
 import contextlib
 import io
 import aiohttp
-from typing import Dict, Optional, List
+from typing import Dict, Optional
 from dataclasses import dataclass
 from discord.ext import commands
 import yt_dlp
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
+# Global User Agent
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
 
 try:
@@ -18,7 +19,8 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "bestaudio/best",
+        # CHANGED: Force progressive audio (avoiding m3u8/dash manifests which cause 403s)
+        "format": "bestaudio[protocol^=http][protocol!=m3u8]/bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -30,6 +32,13 @@ class YTDL:
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
+        # CHANGED: optimization args to avoid throttling
+        "extractor_args": {
+            "youtube": {
+                "player_skip": ["js", "configs", "hls"],
+                "player_client": ["android", "web"]
+            }
+        }
     }
 
     @classmethod
@@ -127,7 +136,7 @@ class GuildPlayer:
                 if vc.source:
                     vc.source.volume = self.volume
             except Exception as e:
-                print(f"Player Error: {e}")
+                print(f"[ERROR] Player Loop Error: {e}")
                 self.current = None
                 self.next_event.set()
                 continue
@@ -140,17 +149,23 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
+        # Pass User-Agent AND Referer to make FFmpeg look like a browser
+        # Also added reconnect_on_http_error to retry if 403 happens
         ffmpeg_options = {
-            'before_options': f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -user_agent "{USER_AGENT}"',
+            'before_options': (
+                f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
+                f'-reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx '
+                f'-user_agent "{USER_AGENT}" '
+                f'-headers "Referer: https://www.youtube.com/"'
+            ),
             'options': '-vn'
         }
         
-        audio_source = discord.FFmpegPCMAudio(
+        return discord.FFmpegPCMAudio(
             track.audio_url,
             executable='ffmpeg', 
             **ffmpeg_options
         )
-        return discord.PCMVolumeTransformer(audio_source, volume=self.volume)
 
     async def skip(self):
         vc = self.guild.voice_client
