@@ -154,6 +154,8 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
+        await asyncio.sleep(5)
+        
         ffmpeg_options = {
             'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
             'options': '-vn -b:a 320k -ar 48000 -ac 2 -bufsize 6000k',
