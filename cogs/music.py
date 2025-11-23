@@ -18,7 +18,7 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "(bestaudio[acodec=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio)[protocol^=http][protocol!=m3u8][protocol!=m3u8_native][protocol!=http_dash_segments]",
+        "format": "bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -36,9 +36,8 @@ class YTDL:
         "preferredquality": "best",
         "extractor_args": {
             "youtube": {
-                "player_skip": ["configs", "webpage"],
-                "player_client": ["android", "web"],
-                "skip": ["hls", "dash", "translated_subs"]
+                "player_client": ["android_music", "android", "web"],
+                "skip": ["hls", "dash"]
             }
         }
     }
@@ -52,14 +51,15 @@ def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
     
-    if "url" in info and "manifest.googlevideo.com" not in info["url"] and ".m3u8" not in info["url"]:
-        return info["url"]
+    if "url" in info:
+        url = info["url"]
+        if ".m3u8" not in url and "manifest.googlevideo.com" not in url:
+            return url
     
     if "formats" in info:
-        valid_formats = []
+        progressive_formats = []
         for f in info["formats"]:
             url = f.get("url", "")
-            protocol = f.get("protocol", "")
             acodec = f.get("acodec", "none")
             vcodec = f.get("vcodec", "none")
             
@@ -67,31 +67,26 @@ def select_audio_url(info: Dict) -> str:
                 continue
             if ".m3u8" in url or "manifest.googlevideo.com" in url:
                 continue
-            if protocol in ["m3u8", "m3u8_native", "http_dash_segments"]:
-                continue
-            if not protocol.startswith("http"):
-                continue
                 
             if vcodec == "none":
-                valid_formats.append(f)
+                progressive_formats.append(f)
         
-        if valid_formats:
-            opus_formats = [f for f in valid_formats if f.get("acodec") == "opus"]
+        if progressive_formats:
+            opus_formats = [f for f in progressive_formats if f.get("acodec") == "opus"]
             if opus_formats:
-                best_audio = max(opus_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-                return best_audio.get("url", "")
+                best = max(opus_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+                return best.get("url", "")
             
-            best_audio = max(valid_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-            return best_audio.get("url", "")
+            best = max(progressive_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+            return best.get("url", "")
         
-        formats_with_audio = [f for f in info["formats"] 
-                             if f.get("acodec") != "none" 
-                             and f.get("protocol", "").startswith("http")
-                             and ".m3u8" not in f.get("url", "")
-                             and "manifest.googlevideo.com" not in f.get("url", "")]
-        if formats_with_audio:
-            best_format = max(formats_with_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-            return best_format.get("url", "")
+        all_audio = [f for f in info["formats"] 
+                    if f.get("acodec") != "none" 
+                    and ".m3u8" not in f.get("url", "")
+                    and "manifest.googlevideo.com" not in f.get("url", "")]
+        if all_audio:
+            best = max(all_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+            return best.get("url", "")
     
     return ""
 
@@ -191,10 +186,17 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
+        headers = (
+            f'User-Agent: {USER_AGENT}\r\n'
+            f'Referer: https://www.youtube.com/\r\n'
+            f'Origin: https://www.youtube.com\r\n'
+        )
+        
         ffmpeg_options = {
             'before_options': (
                 f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
-                f'-user_agent "{USER_AGENT}"'
+                f'-reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx '
+                f'-headers "{headers}"'
             ),
             'options': '-vn'
         }
