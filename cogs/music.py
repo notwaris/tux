@@ -22,21 +22,13 @@ class YTDL:
         "default_search": "ytsearch",
         "quiet": True,
         "no_warnings": True,
-        "skip_download": True,
         "source_address": "0.0.0.0",
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
-        "extract_flat": False,
-        "age_limit": None,
         "geo_bypass": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["ios"],
-            }
-        }
     }
 
     @classmethod
