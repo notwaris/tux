@@ -158,6 +158,7 @@ class GuildPlayer:
         
         return await discord.FFmpegOpusAudio.from_probe(
             track.audio_url,
+            executable='/usr/bin/ffmpeg',
             **ffmpeg_options
         )
 
