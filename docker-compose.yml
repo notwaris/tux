@@ -1,11 +1,11 @@
-version: '3'
 services:
   discordbot:
     build: .
     container_name: kaori
-    restart: always
+    restart: unless-stopped
     environment:
-      - TZ=Asia/Kolkata
+      TZ: Asia/Kolkata
     volumes:
       - .:/app
-    command: bash -c "python main.py"
+    working_dir: /app
+    command: python main.py
