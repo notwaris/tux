@@ -18,6 +18,7 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
+        "format": "251/250/249/140/bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -26,9 +27,13 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
-        "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
         "geo_bypass": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android_embedded", "android"],
+            }
+        }
     }
 
     @classmethod
@@ -44,50 +49,30 @@ def select_audio_url(info: Dict) -> str:
         return ""
     
     direct_url = info.get("url")
-    if direct_url and isinstance(direct_url, str):
-        if "manifest.googlevideo.com" not in direct_url and ".m3u8" not in direct_url:
-            return direct_url
+    if direct_url and isinstance(direct_url, str) and direct_url.startswith("http"):
+        return direct_url
     
     if "formats" in info and info["formats"]:
-        progressive_audio = []
-        for f in info["formats"]:
-            f_url = f.get("url", "")
-            if not f_url:
-                continue
-            if "manifest.googlevideo.com" in f_url or ".m3u8" in f_url or "playlist" in f_url:
-                continue
-            
-            acodec = f.get("acodec", "none")
-            vcodec = f.get("vcodec", "none")
-            
-            if acodec != "none" and vcodec == "none":
-                progressive_audio.append(f)
+        audio_only = [f for f in info["formats"] 
+                     if f.get("acodec") != "none" 
+                     and f.get("vcodec") == "none" 
+                     and f.get("url")]
         
-        if progressive_audio:
-            best = max(progressive_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-            return best.get("url", "")
+        if audio_only:
+            best = max(audio_only, key=lambda f: f.get("abr", 0) or 0)
+            url = best.get("url", "")
+            if url:
+                return url
         
-        any_audio = []
-        for f in info["formats"]:
-            f_url = f.get("url", "")
-            if not f_url:
-                continue
-            if "manifest.googlevideo.com" in f_url or ".m3u8" in f_url or "playlist" in f_url:
-                continue
-            if f.get("acodec") != "none":
-                any_audio.append(f)
+        with_audio = [f for f in info["formats"] 
+                     if f.get("acodec") != "none" 
+                     and f.get("url")]
         
-        if any_audio:
-            best = max(any_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-            return best.get("url", "")
-    
-    requested_formats = info.get("requested_formats", [])
-    if requested_formats:
-        for f in requested_formats:
-            if f.get("acodec") != "none":
-                f_url = f.get("url", "")
-                if f_url and "manifest" not in f_url and ".m3u8" not in f_url:
-                    return f_url
+        if with_audio:
+            best = max(with_audio, key=lambda f: f.get("abr", 0) or 0)
+            url = best.get("url", "")
+            if url:
+                return url
     
     return ""
 
