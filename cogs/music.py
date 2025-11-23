@@ -9,8 +9,7 @@ from discord.ext import commands
 import yt_dlp
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
-# Global User Agent
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 try:
     discord.opus.load_opus_library('libopus.so.0')
@@ -19,7 +18,6 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        # FIX: Changed to generic 'bestaudio' to allow m3u8/dash streams
         "format": "bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
@@ -30,15 +28,15 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
-        "cookiefile": "cookies.txt", # Ensure this file exists in your bot folder
         "user_agent": USER_AGENT,
-        "extractor_args": {
-            "youtube": {
-                # FIX: Removed 'hls' from skip to allow streaming manifests
-                "player_skip": ["js", "configs"],
-                "player_client": ["android", "web"]
-            }
-        }
+        "extract_flat": False,
+        "age_limit": None,
+        "geo_bypass": True,
+        "postprocessors": [{
+            "key": "FFmpegExtractAudio",
+            "preferredcodec": "mp3",
+            "preferredquality": "192",
+        }],
     }
 
     @classmethod
@@ -49,8 +47,21 @@ class YTDL:
 def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
+    
     if "url" in info:
         return info["url"]
+    
+    if "formats" in info:
+        audio_formats = [f for f in info["formats"] if f.get("acodec") != "none" and f.get("vcodec") == "none"]
+        if audio_formats:
+            best_audio = max(audio_formats, key=lambda f: f.get("abr", 0) or 0)
+            return best_audio.get("url", "")
+        
+        formats_with_audio = [f for f in info["formats"] if f.get("acodec") != "none"]
+        if formats_with_audio:
+            best_format = max(formats_with_audio, key=lambda f: f.get("abr", 0) or 0)
+            return best_format.get("url", "")
+    
     return ""
 
 def format_duration(seconds: Optional[int]) -> str:
@@ -149,15 +160,12 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        # FFmpeg options to handle stream reconnection (essential for m3u8/dash)
         ffmpeg_options = {
             'before_options': (
                 f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
-                f'-reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx '
-                f'-user_agent "{USER_AGENT}" '
-                f'-headers "Referer: https://www.youtube.com/"'
+                f'-user_agent "{USER_AGENT}"'
             ),
-            'options': '-vn'
+            'options': '-vn -b:a 192k'
         }
         
         return discord.FFmpegPCMAudio(
