@@ -31,6 +31,7 @@ class YTDL:
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
+        "verbose": True
     }
 
     @classmethod
