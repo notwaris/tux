@@ -31,4 +31,4 @@ class Bot(commands.Bot):
         await self.tree.sync()
 
 bot = Bot()
-bot.run('')
+bot.run('MTQ0MjAzNzM1MzkwMzI5NjU5Mw.Gy_FuQ.BNLWZH78Bz-jcNq_jQ5cfc5-pl-LzwKlUydKzg')
