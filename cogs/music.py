@@ -18,7 +18,7 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "bestaudio/best",
+        "format": "ba*",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -33,11 +33,9 @@ class YTDL:
         "extract_flat": False,
         "age_limit": None,
         "geo_bypass": True,
-        "preferredquality": "best",
         "extractor_args": {
             "youtube": {
-                "player_client": ["android_music", "android", "web"],
-                "skip": ["hls", "dash"]
+                "player_client": ["ios", "android_creator"],
             }
         }
     }
@@ -51,41 +49,21 @@ def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
     
-    if "url" in info:
-        url = info["url"]
-        if ".m3u8" not in url and "manifest.googlevideo.com" not in url:
-            return url
+    url = info.get("url")
+    if url and isinstance(url, str):
+        return url
     
-    if "formats" in info:
-        progressive_formats = []
-        for f in info["formats"]:
-            url = f.get("url", "")
-            acodec = f.get("acodec", "none")
-            vcodec = f.get("vcodec", "none")
-            
-            if acodec == "none":
-                continue
-            if ".m3u8" in url or "manifest.googlevideo.com" in url:
-                continue
-                
-            if vcodec == "none":
-                progressive_formats.append(f)
+    if "formats" in info and info["formats"]:
+        valid = [f for f in info["formats"] if f.get("acodec") != "none" and f.get("url")]
+        if not valid:
+            valid = [f for f in info["formats"] if f.get("url")]
         
-        if progressive_formats:
-            opus_formats = [f for f in progressive_formats if f.get("acodec") == "opus"]
-            if opus_formats:
-                best = max(opus_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-                return best.get("url", "")
-            
-            best = max(progressive_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
-            return best.get("url", "")
-        
-        all_audio = [f for f in info["formats"] 
-                    if f.get("acodec") != "none" 
-                    and ".m3u8" not in f.get("url", "")
-                    and "manifest.googlevideo.com" not in f.get("url", "")]
-        if all_audio:
-            best = max(all_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+        if valid:
+            best = max(valid, key=lambda f: (
+                f.get("quality", 0) or 0,
+                f.get("abr", 0) or 0,
+                f.get("tbr", 0) or 0
+            ))
             return best.get("url", "")
     
     return ""
