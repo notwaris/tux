@@ -18,64 +18,41 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "251/250/249/140/bestaudio/best",
+        "format": "bestaudio[abr>=256]/bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
         "no_warnings": True,
+        "skip_download": True,
         "source_address": "0.0.0.0",
-        "nocheckcertificate": True,
-        "ignoreerrors": False,
-        "logtostderr": False,
-        "user_agent": USER_AGENT,
+        "extract_flat": False,
         "cookiefile": "cookies.txt",
-        "geo_bypass": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["android_embedded", "android"],
-            }
-        }
+        "user_agent": USER_AGENT,
     }
 
     @classmethod
     def extract(cls, query: str) -> Dict:
         with yt_dlp.YoutubeDL(cls.ydl_opts) as ydl:
-            info = ydl.extract_info(query, download=False)
-            if info and "entries" in info:
-                info = info["entries"][0]
-            return info
+            return ydl.extract_info(query, download=False)
 
 def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
-    
-    direct_url = info.get("url")
-    if direct_url and isinstance(direct_url, str) and direct_url.startswith("http"):
-        return direct_url
-    
-    if "formats" in info and info["formats"]:
-        audio_only = [f for f in info["formats"] 
-                     if f.get("acodec") != "none" 
-                     and f.get("vcodec") == "none" 
-                     and f.get("url")]
-        
-        if audio_only:
-            best = max(audio_only, key=lambda f: f.get("abr", 0) or 0)
-            url = best.get("url", "")
-            if url:
-                return url
-        
-        with_audio = [f for f in info["formats"] 
-                     if f.get("acodec") != "none" 
-                     and f.get("url")]
-        
-        if with_audio:
-            best = max(with_audio, key=lambda f: f.get("abr", 0) or 0)
-            url = best.get("url", "")
-            if url:
-                return url
-    
-    return ""
+    if "url" in info and info.get("is_live"):
+        return info["url"]
+    formats = info.get("formats") or []
+    best_url = info.get("url") or ""
+    best_score = -1
+    for f in formats:
+        acodec = f.get("acodec") or ""
+        if acodec in ("none", "none"):
+            continue
+        abr = f.get("abr") or f.get("tbr") or 0
+        score = float(abr)
+        if score > best_score and f.get("protocol"):
+            best_score = score
+            best_url = f.get("url") or best_url
+    return best_url
 
 def format_duration(seconds: Optional[int]) -> str:
     if not seconds:
@@ -107,8 +84,8 @@ class Track:
     @classmethod
     def from_query(cls, query: str, requester: discord.Member = None) -> "Track":
         info = YTDL.extract(query)
-        if not info:
-            raise Exception("Could not extract video info")
+        if "entries" in info:
+            info = info["entries"][0]
         return cls.from_info(info, requester)
 
 class GuildPlayer:
@@ -170,28 +147,14 @@ class GuildPlayer:
             if not self.looping:
                 self.current = None
             
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.15)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        headers = (
-            f'User-Agent: {USER_AGENT}\r\n'
-            f'Referer: https://www.youtube.com/\r\n'
-            f'Origin: https://www.youtube.com\r\n'
-        )
-        
-        ffmpeg_options = {
-            'before_options': (
-                f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
-                f'-reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx '
-                f'-headers "{headers}"'
-            ),
-            'options': '-vn'
-        }
-        
-        return discord.FFmpegPCMAudio(
+        return await discord.FFmpegOpusAudio.from_probe(
             track.audio_url,
-            executable='ffmpeg', 
-            **ffmpeg_options
+            executable="ffmpeg",
+            before_options="-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
+            options="-vn -b:a 320k -threads 2",
         )
 
     async def skip(self):
