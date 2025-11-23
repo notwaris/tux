@@ -42,12 +42,25 @@ def select_audio_url(info: Dict) -> str:
     
     url = info.get("url")
     if url and isinstance(url, str):
-        return url
+        if "manifest.googlevideo.com" not in url and ".m3u8" not in url:
+            return url
     
     if "formats" in info and info["formats"]:
-        valid = [f for f in info["formats"] if f.get("acodec") != "none" and f.get("url")]
+        valid = []
+        for f in info["formats"]:
+            f_url = f.get("url", "")
+            if not f_url:
+                continue
+            if "manifest.googlevideo.com" in f_url or ".m3u8" in f_url:
+                continue
+            if f.get("acodec") != "none":
+                valid.append(f)
+        
         if not valid:
-            valid = [f for f in info["formats"] if f.get("url")]
+            for f in info["formats"]:
+                f_url = f.get("url", "")
+                if f_url and "manifest.googlevideo.com" not in f_url and ".m3u8" not in f_url:
+                    valid.append(f)
         
         if valid:
             best = max(valid, key=lambda f: (
