@@ -34,41 +34,60 @@ class YTDL:
     @classmethod
     def extract(cls, query: str) -> Dict:
         with yt_dlp.YoutubeDL(cls.ydl_opts) as ydl:
-            return ydl.extract_info(query, download=False)
+            info = ydl.extract_info(query, download=False)
+            if info and "entries" in info:
+                info = info["entries"][0]
+            return info
 
 def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
     
-    url = info.get("url")
-    if url and isinstance(url, str):
-        if "manifest.googlevideo.com" not in url and ".m3u8" not in url:
-            return url
+    direct_url = info.get("url")
+    if direct_url and isinstance(direct_url, str):
+        if "manifest.googlevideo.com" not in direct_url and ".m3u8" not in direct_url:
+            return direct_url
     
     if "formats" in info and info["formats"]:
-        valid = []
+        progressive_audio = []
         for f in info["formats"]:
             f_url = f.get("url", "")
             if not f_url:
                 continue
-            if "manifest.googlevideo.com" in f_url or ".m3u8" in f_url:
+            if "manifest.googlevideo.com" in f_url or ".m3u8" in f_url or "playlist" in f_url:
+                continue
+            
+            acodec = f.get("acodec", "none")
+            vcodec = f.get("vcodec", "none")
+            
+            if acodec != "none" and vcodec == "none":
+                progressive_audio.append(f)
+        
+        if progressive_audio:
+            best = max(progressive_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+            return best.get("url", "")
+        
+        any_audio = []
+        for f in info["formats"]:
+            f_url = f.get("url", "")
+            if not f_url:
+                continue
+            if "manifest.googlevideo.com" in f_url or ".m3u8" in f_url or "playlist" in f_url:
                 continue
             if f.get("acodec") != "none":
-                valid.append(f)
+                any_audio.append(f)
         
-        if not valid:
-            for f in info["formats"]:
-                f_url = f.get("url", "")
-                if f_url and "manifest.googlevideo.com" not in f_url and ".m3u8" not in f_url:
-                    valid.append(f)
-        
-        if valid:
-            best = max(valid, key=lambda f: (
-                f.get("quality", 0) or 0,
-                f.get("abr", 0) or 0,
-                f.get("tbr", 0) or 0
-            ))
+        if any_audio:
+            best = max(any_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
             return best.get("url", "")
+    
+    requested_formats = info.get("requested_formats", [])
+    if requested_formats:
+        for f in requested_formats:
+            if f.get("acodec") != "none":
+                f_url = f.get("url", "")
+                if f_url and "manifest" not in f_url and ".m3u8" not in f_url:
+                    return f_url
     
     return ""
 
@@ -102,8 +121,8 @@ class Track:
     @classmethod
     def from_query(cls, query: str, requester: discord.Member = None) -> "Track":
         info = YTDL.extract(query)
-        if "entries" in info:
-            info = info["entries"][0]
+        if not info:
+            raise Exception("Could not extract video info")
         return cls.from_info(info, requester)
 
 class GuildPlayer:
