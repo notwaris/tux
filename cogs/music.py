@@ -18,7 +18,7 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "bestaudio[acodec=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
+        "format": "(bestaudio[acodec=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio)[protocol^=http][protocol!=m3u8][protocol!=m3u8_native][protocol!=http_dash_segments]",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
@@ -34,6 +34,13 @@ class YTDL:
         "age_limit": None,
         "geo_bypass": True,
         "preferredquality": "best",
+        "extractor_args": {
+            "youtube": {
+                "player_skip": ["configs", "webpage"],
+                "player_client": ["android", "web"],
+                "skip": ["hls", "dash", "translated_subs"]
+            }
+        }
     }
 
     @classmethod
@@ -45,21 +52,43 @@ def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
     
-    if "url" in info:
+    if "url" in info and "manifest.googlevideo.com" not in info["url"] and ".m3u8" not in info["url"]:
         return info["url"]
     
     if "formats" in info:
-        audio_formats = [f for f in info["formats"] if f.get("acodec") != "none" and f.get("vcodec") == "none"]
-        if audio_formats:
-            opus_formats = [f for f in audio_formats if f.get("acodec") == "opus"]
+        valid_formats = []
+        for f in info["formats"]:
+            url = f.get("url", "")
+            protocol = f.get("protocol", "")
+            acodec = f.get("acodec", "none")
+            vcodec = f.get("vcodec", "none")
+            
+            if acodec == "none":
+                continue
+            if ".m3u8" in url or "manifest.googlevideo.com" in url:
+                continue
+            if protocol in ["m3u8", "m3u8_native", "http_dash_segments"]:
+                continue
+            if not protocol.startswith("http"):
+                continue
+                
+            if vcodec == "none":
+                valid_formats.append(f)
+        
+        if valid_formats:
+            opus_formats = [f for f in valid_formats if f.get("acodec") == "opus"]
             if opus_formats:
                 best_audio = max(opus_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
                 return best_audio.get("url", "")
             
-            best_audio = max(audio_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
+            best_audio = max(valid_formats, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
             return best_audio.get("url", "")
         
-        formats_with_audio = [f for f in info["formats"] if f.get("acodec") != "none"]
+        formats_with_audio = [f for f in info["formats"] 
+                             if f.get("acodec") != "none" 
+                             and f.get("protocol", "").startswith("http")
+                             and ".m3u8" not in f.get("url", "")
+                             and "manifest.googlevideo.com" not in f.get("url", "")]
         if formats_with_audio:
             best_format = max(formats_with_audio, key=lambda f: f.get("abr", 0) or f.get("tbr", 0) or 0)
             return best_format.get("url", "")
