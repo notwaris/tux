@@ -19,7 +19,7 @@ class YTDL:
         "format": "bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
-        "quiet": True,
+        "quiet": False,
         "no_warnings": True,
         "skip_download": True,
         "source_address": "0.0.0.0",
