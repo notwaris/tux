@@ -27,8 +27,6 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
-        "cookiefile": "cookies.txt",
-        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
     }
 
     @classmethod
@@ -194,7 +192,7 @@ class Music(commands.Cog):
         self.players: Dict[int, GuildPlayer] = {}
         self.session = aiohttp.ClientSession()
         
-        self.font_title = self.load_font("qhairo-regular.otf", 38) or ImageFont.load_default()
+        self.font_title = self.load_font("font_bold.ttf", 65) or ImageFont.load_default()
         self.font_detail = self.load_font("font_reg.ttf", 35) or ImageFont.load_default()
         self.font_small = self.load_font("font_reg.ttf", 25) or ImageFont.load_default()
 
