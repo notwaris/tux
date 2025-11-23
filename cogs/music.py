@@ -16,7 +16,7 @@ except Exception:
 
 class YTDL:
     ydl_opts = {
-        "format": "bestaudio/best",
+        "format": "bestaudio[ext=opus]/bestaudio[ext=m4a]/bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
         "quiet": True,
