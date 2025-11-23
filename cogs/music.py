@@ -38,20 +38,38 @@ class YTDL:
 def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
-    if "url" in info and info.get("is_live"):
-        return info["url"]
+    
+    direct_url = info.get("url", "")
+    if direct_url and "manifest.googlevideo.com" not in direct_url and ".m3u8" not in direct_url:
+        if not info.get("is_live"):
+            return direct_url
+    
     formats = info.get("formats") or []
-    best_url = info.get("url") or ""
+    best_url = ""
     best_score = -1
+    
     for f in formats:
-        acodec = f.get("acodec") or ""
-        if acodec in ("none", "none"):
+        url = f.get("url", "")
+        if not url:
             continue
+        if "manifest.googlevideo.com" in url or ".m3u8" in url or "playlist" in url:
+            continue
+            
+        acodec = f.get("acodec") or ""
+        if acodec in ("none", ""):
+            continue
+        
+        protocol = f.get("protocol", "")
+        if not protocol or protocol in ["m3u8", "m3u8_native", "http_dash_segments"]:
+            continue
+            
         abr = f.get("abr") or f.get("tbr") or 0
         score = float(abr)
-        if score > best_score and f.get("protocol"):
+        
+        if score > best_score:
             best_score = score
-            best_url = f.get("url") or best_url
+            best_url = url
+    
     return best_url
 
 def format_duration(seconds: Optional[int]) -> str:
