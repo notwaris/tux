@@ -19,7 +19,7 @@ class YTDL:
         "format": "bestaudio/best",
         "noplaylist": True,
         "default_search": "ytsearch",
-        "quiet": False,
+        "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "source_address": "0.0.0.0",
@@ -27,8 +27,8 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
-        "username": "oauth2",
-        "password": "",
+        "cookiefile": "cookies.txt",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
     }
 
     @classmethod
