@@ -200,7 +200,7 @@ class Music(commands.Cog):
         self.players: Dict[int, GuildPlayer] = {}
         self.session = aiohttp.ClientSession()
         
-        self.font_title = self.load_font("font_bold.ttf", 37) or ImageFont.load_default()
+        self.font_title = self.load_font("font_bold.otf", 37) or ImageFont.load_default()
         self.font_detail = self.load_font("font_reg.ttf", 35) or ImageFont.load_default()
         self.font_small = self.load_font("font_reg.ttf", 25) or ImageFont.load_default()
 
