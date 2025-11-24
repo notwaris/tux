@@ -217,8 +217,8 @@ class GuildPlayer:
             if not self.looping and self.current:
                 if self.queue.empty():
                     continue
-            
-            await asyncio.sleep(0.1)
+
+            await asyncio.sleep(5)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
         await asyncio.sleep(0)
@@ -450,14 +450,23 @@ class Music(commands.Cog):
             msg += "**Up Next:**\n"
             copy_list = []
             count = 1
-            while not player.queue.empty():
-                t = await player.queue.get()
-                copy_list.append(t)
+            # Copy all items from the queue to a temporary list
+            # and put them back. This is an inefficient way to peek,
+            # but safe in a high-concurrency environment.
+            while True:
+                try:
+                    t = player.queue.get_nowait()
+                    copy_list.append(t)
+                except asyncio.QueueEmpty:
+                    break
+            
+            for t in copy_list:
                 if count <= 10:
                     msg += f"`{count}.` {t.title} `[{format_duration(t.duration)}]`\n"
                 count += 1
             if count > 11:
                 msg += f"\n*...and {count - 11} more*"
+            
             for t in copy_list:
                 await player.queue.put(t)
         
@@ -483,11 +492,8 @@ class Music(commands.Cog):
             return await ctx.send("❌ Volume must be between 0 and 100.")
         
         player.volume = vol / 100
-        
-        # Removed the problematic line 'ctx.guild.voice_client.source.volume = player.volume'
-        # Volume is now applied correctly via the FFmpeg filter on the next stream creation.
             
-        await ctx.send(f"🔊 Volume set to **{vol}%**")
+        await ctx.send(f"🔊 Volume set to **{vol}%**. This will apply to the next song or if you replay the current one.")
 
     @commands.command(aliases=["l"])
     async def loop(self, ctx: commands.Context):
