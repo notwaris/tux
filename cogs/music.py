@@ -3,15 +3,13 @@ import asyncio
 import contextlib
 import io
 import aiohttp
-import random
-from typing import Dict, Optional, List
+from typing import Dict, Optional
 from dataclasses import dataclass
 from discord.ext import commands
 import yt_dlp
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-HISTORY_LIMIT = 50
 
 try:
     discord.opus.load_opus('libopus.so.0')
@@ -33,7 +31,7 @@ class YTDL:
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
-        "verbose": False
+        "verbose": True
     }
 
     @classmethod
@@ -100,11 +98,10 @@ class GuildPlayer:
         self.bot = bot
         self.queue: asyncio.Queue[Track] = asyncio.Queue()
         self.current: Optional[Track] = None
-        self.original_url: Optional[str] = None
         self.next_event = asyncio.Event()
         self.looping = False
         self.autoplay = False
-        self.history: List[str] = []
+        self.history = []
         self.volume = 1.0
         self._task: Optional[asyncio.Task] = None
 
@@ -121,90 +118,57 @@ class GuildPlayer:
         await self.queue.put(track)
         if not self._task or self._task.done():
             self._task = asyncio.create_task(self._player_loop())
-        
-        if self.original_url is None:
-            self.original_url = track.webpage_url
 
-    async def _get_related_video_url(self, base_url: str) -> Optional[str]:
+    async def _get_related_url(self, url: str) -> Optional[str]:
         try:
-            info = await self.bot.loop.run_in_executor(None, YTDL.extract, base_url)
+            info = await self.bot.loop.run_in_executor(None, YTDL.extract, url)
+            related = info.get("related_videos") or []
+            for video in related:
+                vid = video.get("id")
+                if vid and vid not in self.history:
+                    return f"https://www.youtube.com/watch?v={vid}"
         except Exception:
-            return None
-        
-        related_videos = info.get("related_videos") or []
-        
-        for video in related_videos:
-            video_id = video.get("id")
-            if video_id and video_id not in self.history:
-                new_url = f"https://www.youtube.com/watch?v={video_id}"
-                return new_url
-        
+            pass
         return None
 
     async def _player_loop(self):
         while True:
             self.next_event.clear()
             
-            track_to_play: Optional[Track] = None
-            
-            if self.looping and self.current:
-                track_to_play = self.current
-            else:
-                try:
-                    track_to_play = await asyncio.wait_for(self.queue.get(), timeout=300)
-                except asyncio.TimeoutError:
-                    if self.current:
+            track = None
+            try:
+                if self.looping and self.current:
+                    track = self.current
+                elif self.queue.empty() and self.autoplay and self.current:
+                    if self.current.webpage_url not in self.history:
                         self.history.append(self.current.webpage_url)
-                        self.current = None
-                    await self.stop()
-                    return
-                except Exception:
-                    await self.stop()
-                    return
-            
-            if track_to_play is None:
-                if self.autoplay and self.current:
-                    base_url = self.current.webpage_url
-                    new_url = await self._get_related_video_url(base_url)
+                    if len(self.history) > 20:
+                        self.history.pop(0)
                     
-                    if new_url:
+                    related = await self._get_related_url(self.current.webpage_url)
+                    if related:
                         try:
-                            track_to_play = await self.bot.loop.run_in_executor(None, Track.from_query, new_url)
+                            track = await self.bot.loop.run_in_executor(None, Track.from_query, related)
+                            track.requester = self.guild.me
                         except Exception:
-                            track_to_play = None
-                    
-                    if track_to_play is None or not track_to_play.audio_url:
-                        print(f"Autoplay failed for {base_url}. Disabling.")
-                        self.autoplay = False
-                        self.history.append(self.current.webpage_url)
-                        self.current = None
-                        await self.stop()
-                        return
-                    
-                    track_to_play.requester = self.current.requester if self.current.requester else self.guild.me
+                            track = None
                 
-                if track_to_play is None:
-                    if self.current:
-                        self.history.append(self.current.webpage_url)
-                        self.current = None
-                    await self.stop()
-                    return
-
-            if self.current:
-                self.history.append(self.current.webpage_url)
-                if len(self.history) > HISTORY_LIMIT:
-                    del self.history[0]
-
-            self.current = track_to_play
+                if not track:
+                    track = await asyncio.wait_for(self.queue.get(), timeout=300)
+            except asyncio.TimeoutError:
+                await self.stop()
+                return
+            
+            self.current = track
             vc = self.guild.voice_client
             if not vc:
                 self.current = None
                 return
             
             try:
-                source = await self._make_source(track_to_play)
+                source = await self._make_source(track)
             except Exception as e:
-                print(f"[ERROR] Could not play {track_to_play.title}: {e}")
+                print(f"[ERROR] Could not play {track.title}: {e}")
                 self.current = None
                 continue
 
@@ -214,14 +178,18 @@ class GuildPlayer:
             vc.play(source, after=_after)
             await self.next_event.wait()
             
-            if not self.looping and self.current:
-                if self.queue.empty():
-                    continue
-
-            await asyncio.sleep(5)
+            if not self.looping:
+                if self.current:
+                    if self.current.webpage_url not in self.history:
+                        self.history.append(self.current.webpage_url)
+                    if len(self.history) > 20:
+                        self.history.pop(0)
+                self.current = None
+            
+            await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        await asyncio.sleep(0)
+        await asyncio.sleep(5)
         
         ffmpeg_options = {
             'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
@@ -249,7 +217,6 @@ class GuildPlayer:
             except Exception:
                 pass
         self.current = None
-        self.original_url = None
         self.looping = False
         self.autoplay = False
         self.history.clear()
@@ -438,11 +405,10 @@ class Music(commands.Cog):
     async def queue(self, ctx: commands.Context):
         player = self.get_player(ctx.guild)
         msg = ""
-        
         if player.current:
             status = "🔁 Looping" if player.looping else "▶ Now Playing"
-            autoplay_status = "ON" if player.autoplay else "OFF"
-            msg += f"**{status} (Autoplay: {autoplay_status}):** {player.current.title} `[{format_duration(player.current.duration)}]`\n\n"
+            ap = "ON" if player.autoplay else "OFF"
+            msg += f"**{status} (Autoplay: {ap}):** {player.current.title} `[{format_duration(player.current.duration)}]`\n\n"
         
         if player.queue.empty() and not player.current:
             msg = "Queue is empty."
@@ -450,23 +416,14 @@ class Music(commands.Cog):
             msg += "**Up Next:**\n"
             copy_list = []
             count = 1
-            # Copy all items from the queue to a temporary list
-            # and put them back. This is an inefficient way to peek,
-            # but safe in a high-concurrency environment.
-            while True:
-                try:
-                    t = player.queue.get_nowait()
-                    copy_list.append(t)
-                except asyncio.QueueEmpty:
-                    break
-            
-            for t in copy_list:
+            while not player.queue.empty():
+                t = await player.queue.get()
+                copy_list.append(t)
                 if count <= 10:
                     msg += f"`{count}.` {t.title} `[{format_duration(t.duration)}]`\n"
                 count += 1
             if count > 11:
                 msg += f"\n*...and {count - 11} more*"
-            
             for t in copy_list:
                 await player.queue.put(t)
         
@@ -479,9 +436,7 @@ class Music(commands.Cog):
             return await ctx.send("❌ Nothing is playing.")
         
         status = "NOW PLAYING (LOOP)" if player.looping else "NOW PLAYING"
-        if player.autoplay:
-             status += " (AUTOPLAY ON)"
-        
+        if player.autoplay: status += " (AUTOPLAY)"
         img_file = await self.generate_track_image(player.current, status)
         await ctx.send(file=img_file)
 
@@ -493,7 +448,7 @@ class Music(commands.Cog):
         
         player.volume = vol / 100
             
-        await ctx.send(f"🔊 Volume set to **{vol}%**. This will apply to the next song or if you replay the current one.")
+        await ctx.send(f"🔊 Volume set to **{vol}%**")
 
     @commands.command(aliases=["l"])
     async def loop(self, ctx: commands.Context):
@@ -508,12 +463,9 @@ class Music(commands.Cog):
     @commands.command(aliases=["ap"])
     async def autoplay(self, ctx: commands.Context):
         player = self.get_player(ctx.guild)
-        
         player.autoplay = not player.autoplay
         status = "Enabled" if player.autoplay else "Disabled"
-        
-        await ctx.send(f"🤖 Autoplay **{status}**")
-
+        await ctx.send(f"Autoplay **{status}**")
 
     @commands.command(aliases=["dc", "leave"])
     async def stop(self, ctx: commands.Context):
