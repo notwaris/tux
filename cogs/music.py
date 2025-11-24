@@ -181,7 +181,6 @@ class GuildPlayer:
                         await self.stop()
                         return
                     
-                    # Autoplay song does not have a requester, so we set it to the original requester
                     track_to_play.requester = self.current.requester if self.current.requester else self.guild.me
                 
                 if track_to_play is None:
@@ -216,10 +215,8 @@ class GuildPlayer:
             await self.next_event.wait()
             
             if not self.looping and self.current:
-                # If queue is empty, loop again to check for autoplay
                 if self.queue.empty():
                     continue
-                # If queue is not empty, current will be set to the next track on the next loop iteration
             
             await asyncio.sleep(0.1)
 
@@ -228,7 +225,7 @@ class GuildPlayer:
         
         ffmpeg_options = {
             'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
-            'options': f'-vn -b:a 320k -ar 48000 -ac 2 -bufsize 6000k -vol {int(self.volume * 256)}',
+            'options': f'-vn -b:a 320k -ar 48000 -ac 2 -bufsize 6000k -af "volume={self.volume}"',
             'executable': 'ffmpeg'
         }
         
@@ -486,7 +483,9 @@ class Music(commands.Cog):
             return await ctx.send("❌ Volume must be between 0 and 100.")
         
         player.volume = vol / 100
-        # Volume is applied in _make_source using FFmpeg's -vol option (0-256 scale)
+        
+        # Removed the problematic line 'ctx.guild.voice_client.source.volume = player.volume'
+        # Volume is now applied correctly via the FFmpeg filter on the next stream creation.
             
         await ctx.send(f"🔊 Volume set to **{vol}%**")
 
