@@ -32,7 +32,6 @@ class YTDL:
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
         "verbose": False,
-        # NEW: These options help avoid bad HLS manifests
         "youtube_include_dash_manifest": False,
         "youtube_include_hls_manifest": False,
     }
@@ -46,24 +45,21 @@ def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
     
-    # Priority 1: Direct URL from info if it's not a manifest
-    if "url" in info and "manifest" not in info["url"]:
-        return info["url"]
-    
-    # Priority 2: Iterate formats to find best audio-only stream
+    def is_valid_direct_url(u):
+        return u and "manifest" not in u and ".m3u8" not in u and ".mpd" not in u
+
     formats = info.get("formats") or []
     best_url = ""
     best_score = -1
     
     for f in formats:
         url = f.get("url", "")
-        if not url or "manifest" in url:
+        if not is_valid_direct_url(url):
             continue
             
         acodec = f.get("acodec") or "none"
         vcodec = f.get("vcodec") or "none"
         
-        # We only want audio, no video
         if acodec == "none" or vcodec != "none":  
             continue
             
@@ -74,8 +70,13 @@ def select_audio_url(info: Dict) -> str:
             best_score = score
             best_url = url
             
-    # Fallback: If no specific audio stream found, try the generic url
-    return best_url or info.get("url", "")
+    if best_url:
+        return best_url
+
+    if "url" in info and is_valid_direct_url(info["url"]):
+        return info["url"]
+        
+    return ""
 
 def format_duration(seconds: Optional[int]) -> str:
     if not seconds:
