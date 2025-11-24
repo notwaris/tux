@@ -31,7 +31,10 @@ class YTDL:
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
-        "verbose": False
+        "verbose": False,
+        # NEW: These options help avoid bad HLS manifests
+        "youtube_include_dash_manifest": False,
+        "youtube_include_hls_manifest": False,
     }
 
     @classmethod
@@ -42,21 +45,37 @@ class YTDL:
 def select_audio_url(info: Dict) -> str:
     if not info:
         return ""
-    if "url" in info and info.get("is_live"):
+    
+    # Priority 1: Direct URL from info if it's not a manifest
+    if "url" in info and "manifest" not in info["url"]:
         return info["url"]
+    
+    # Priority 2: Iterate formats to find best audio-only stream
     formats = info.get("formats") or []
-    best_url = info.get("url") or ""
+    best_url = ""
     best_score = -1
+    
     for f in formats:
-        acodec = f.get("acodec") or ""
-        if acodec == "none":  
+        url = f.get("url", "")
+        if not url or "manifest" in url:
             continue
+            
+        acodec = f.get("acodec") or "none"
+        vcodec = f.get("vcodec") or "none"
+        
+        # We only want audio, no video
+        if acodec == "none" or vcodec != "none":  
+            continue
+            
         abr = f.get("abr") or f.get("tbr") or 0
         score = float(abr)
-        if score > best_score and f.get("protocol"):
+        
+        if score > best_score:
             best_score = score
-            best_url = f.get("url") or best_url
-    return best_url
+            best_url = url
+            
+    # Fallback: If no specific audio stream found, try the generic url
+    return best_url or info.get("url", "")
 
 def format_duration(seconds: Optional[int]) -> str:
     if not seconds:
@@ -124,7 +143,6 @@ class GuildPlayer:
             info = await self.bot.loop.run_in_executor(None, YTDL.extract, url)
             related = info.get("related_videos") or []
             
-            # Improved History Check: Checks if ID exists inside stored URLs
             for video in related:
                 vid = video.get("id")
                 is_in_history = any(vid in h_url for h_url in self.history)
@@ -141,13 +159,10 @@ class GuildPlayer:
             
             track = None
             try:
-                # Priority 1: Loop Current Song
                 if self.looping and self.current:
                     track = self.current
                 
-                # Priority 2: Autoplay (Only if Queue Empty & Autoplay ON & Previous Song Exists)
                 elif self.queue.empty() and self.autoplay and self.current:
-                    # Add current to history before fetching new
                     if self.current.webpage_url not in self.history:
                         self.history.append(self.current.webpage_url)
                     if len(self.history) > 20:
@@ -161,9 +176,7 @@ class GuildPlayer:
                         except Exception:
                             track = None
                 
-                # Priority 3: Fetch from Queue
                 if not track:
-                    # Wait for next song
                     track = await asyncio.wait_for(self.queue.get(), timeout=300)
             
             except asyncio.TimeoutError:
@@ -189,20 +202,15 @@ class GuildPlayer:
             vc.play(source, after=_after)
             await self.next_event.wait()
             
-            # Post-Play Logic
             if not self.looping and self.current:
                 if self.current.webpage_url not in self.history:
                     self.history.append(self.current.webpage_url)
                 if len(self.history) > 20:
                     self.history.pop(0)
-                
-                # FIX: Do NOT set self.current = None here.
-                # Keeping it allows the loop to see "what just finished" for Autoplay.
             
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        # Small delay to ensure previous stream is fully closed
         await asyncio.sleep(0.5)
         
         ffmpeg_options = {
@@ -479,7 +487,7 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         player.autoplay = not player.autoplay
         status = "Enabled" if player.autoplay else "Disabled"
-        await ctx.send(f"Autoplay **{status}**")
+        await ctx.send(f"🤖 Autoplay **{status}**")
 
     @commands.command(aliases=["dc", "leave"])
     async def stop(self, ctx: commands.Context):
