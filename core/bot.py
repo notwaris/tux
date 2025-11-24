@@ -6,7 +6,7 @@ from discord.ext import commands
 def get_custom_activity():
     return discord.CustomActivity(
         name="Custom Status",
-        state="🪢 Mercy",
+        state="I told a lie..",
     )
 
 class Bot(commands.Bot):
@@ -17,7 +17,7 @@ class Bot(commands.Bot):
     async def on_ready(self):
         print(f'{self.user.display_name} is ready!')
         activity = get_custom_activity()
-        await self.change_presence(activity=activity)
+        await self.change_presence(status=discord.Status.idle, activity=activity)
 
     async def setup_hook(self):
         await self.load_extension('jishaku')
