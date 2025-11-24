@@ -31,7 +31,7 @@ class YTDL:
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
-        "verbose": True
+        "verbose": False
     }
 
     @classmethod
@@ -123,9 +123,13 @@ class GuildPlayer:
         try:
             info = await self.bot.loop.run_in_executor(None, YTDL.extract, url)
             related = info.get("related_videos") or []
+            
+            # Improved History Check: Checks if ID exists inside stored URLs
             for video in related:
                 vid = video.get("id")
-                if vid and vid not in self.history:
+                is_in_history = any(vid in h_url for h_url in self.history)
+                
+                if vid and not is_in_history:
                     return f"https://www.youtube.com/watch?v={vid}"
         except Exception:
             pass
@@ -137,9 +141,13 @@ class GuildPlayer:
             
             track = None
             try:
+                # Priority 1: Loop Current Song
                 if self.looping and self.current:
                     track = self.current
+                
+                # Priority 2: Autoplay (Only if Queue Empty & Autoplay ON & Previous Song Exists)
                 elif self.queue.empty() and self.autoplay and self.current:
+                    # Add current to history before fetching new
                     if self.current.webpage_url not in self.history:
                         self.history.append(self.current.webpage_url)
                     if len(self.history) > 20:
@@ -153,8 +161,11 @@ class GuildPlayer:
                         except Exception:
                             track = None
                 
+                # Priority 3: Fetch from Queue
                 if not track:
+                    # Wait for next song
                     track = await asyncio.wait_for(self.queue.get(), timeout=300)
+            
             except asyncio.TimeoutError:
                 await self.stop()
                 return
@@ -178,18 +189,21 @@ class GuildPlayer:
             vc.play(source, after=_after)
             await self.next_event.wait()
             
-            if not self.looping:
-                if self.current:
-                    if self.current.webpage_url not in self.history:
-                        self.history.append(self.current.webpage_url)
-                    if len(self.history) > 20:
-                        self.history.pop(0)
-                self.current = None
+            # Post-Play Logic
+            if not self.looping and self.current:
+                if self.current.webpage_url not in self.history:
+                    self.history.append(self.current.webpage_url)
+                if len(self.history) > 20:
+                    self.history.pop(0)
+                
+                # FIX: Do NOT set self.current = None here.
+                # Keeping it allows the loop to see "what just finished" for Autoplay.
             
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        await asyncio.sleep(5)
+        # Small delay to ensure previous stream is fully closed
+        await asyncio.sleep(0.5)
         
         ffmpeg_options = {
             'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
