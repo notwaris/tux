@@ -1,8 +1,8 @@
 import discord
 from discord.ext import commands
 
-TARGET_CHANNEL_ID = 1442717828678422580
-BLOCKED_USER_IDS = {
+ALLOWED_CHANNEL_ID = 1369681574744035422
+RESTRICTED_USERS = {
     1078255455748501524,
     769419410045534229,
     935080018168660018,
@@ -16,16 +16,15 @@ class ChatBan(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
-        if (
-            message.channel.id == TARGET_CHANNEL_ID
-            and message.author.id in BLOCKED_USER_IDS
-        ):
-            try:
-                await message.delete()
-            except (discord.Forbidden, discord.HTTPException):
-                pass
+        if message.author.bot:
+            return
+        if message.author.id in RESTRICTED_USERS:
+            if message.channel.id != ALLOWED_CHANNEL_ID:
+                try:
+                    await message.delete()
+                except:
+                    pass
 
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(ChatBan(bot))
-  
