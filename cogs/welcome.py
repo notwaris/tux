@@ -28,7 +28,7 @@ class WelcomeSystem(commands.Cog):
         return im
 
     async def generate_welcome_card(self, member):
-        W, H = 1000, 500
+        W, H = 1100, 500
         
         try:
             async with self.bot.http_session.get(BACKGROUND_URL) as response:
