@@ -1,21 +1,34 @@
 import discord
 from discord.ext import commands
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 import io
 import aiohttp
 
 GUILD_ID = 1369681574294982716
-WELCOME_CHANNEL_ID = 1442722058298462258
+WELCOME_CHANNEL_ID = 1369681574744035422
 BACKGROUND_URL = "https://i.postimg.cc/c1BG1jBh/Your-Lie-in-April.jpg"
 
 class WelcomeSystem(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.font_path_title = "fonts/MonumentExtended-Regular.otf" 
-        self.font_path_body = "fonts/DancingScript.ttf"
+        self.font_path_title = "arial.ttf" 
+        self.font_path_body = "arial.ttf"
+
+    def add_corners(self, im, rad):
+        circle = Image.new('L', (rad * 2, rad * 2), 0)
+        draw = ImageDraw.Draw(circle)
+        draw.ellipse((0, 0, rad * 2, rad * 2), fill=255)
+        alpha = Image.new('L', im.size, 255)
+        w, h = im.size
+        alpha.paste(circle.crop((0, 0, rad, rad)), (0, 0))
+        alpha.paste(circle.crop((0, rad, rad, rad * 2)), (0, h - rad))
+        alpha.paste(circle.crop((rad, 0, rad * 2, rad)), (w - rad, 0))
+        alpha.paste(circle.crop((rad, rad, rad * 2, rad * 2)), (w - rad, h - rad))
+        im.putalpha(alpha)
+        return im
 
     async def generate_welcome_card(self, member):
-        W, H = 1024, 500
+        W, H = 1000, 500
         
         try:
             async with self.bot.http_session.get(BACKGROUND_URL) as response:
@@ -36,43 +49,26 @@ class WelcomeSystem(commands.Cog):
             left = (background.width - W) / 2
             top = (background.height - H) / 2
             background = background.crop((left, top, left + W, top + H))
-            background = background.filter(ImageFilter.GaussianBlur(5))
+            background = background.filter(ImageFilter.GaussianBlur(3))
             
         except Exception:
             background = Image.new("RGBA", (W, H), (20, 20, 20, 255))
 
-        # Vignette
-        gradient = Image.new('L', (W, H), 0)
-        draw_grad = ImageDraw.Draw(gradient)
-        draw_grad.ellipse((W//2 - 600, H//2 - 300, W//2 + 600, H//2 + 300), fill=255)
-        gradient = gradient.filter(ImageFilter.GaussianBlur(100))
-        gradient = ImageOps.invert(gradient)
-        
-        vignette = Image.new('RGBA', (W, H), (0, 0, 0, 220))
-        vignette.putalpha(gradient)
-        background = Image.alpha_composite(background, vignette)
-
-        # Glass Panel
-        panel_w, panel_h = 700, 380
-        panel_x = (W - panel_w) // 2
-        panel_y = (H - panel_h) // 2
-        
         overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        draw_overlay = ImageDraw.Draw(overlay)
-        
-        draw_overlay.rounded_rectangle(
-            [(panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h)],
-            radius=30,
-            fill=(0, 0, 0, 100),
-            outline=(255, 255, 255, 30),
-            width=2
-        )
+        draw = ImageDraw.Draw(overlay)
+        draw.rectangle([(0, 0), (W, H)], fill=(0, 0, 0, 90))
         background = Image.alpha_composite(background, overlay)
 
         draw = ImageDraw.Draw(background)
+        
+        border_margin = 20
+        draw.rectangle(
+            [(border_margin, border_margin), (W - border_margin, H - border_margin)],
+            outline=(255, 255, 255, 100),
+            width=2
+        )
 
-        # Avatar
-        avatar_size = 180
+        avatar_size = 200
         try:
             avatar_url = member.display_avatar.with_format("png").url
             async with self.bot.http_session.get(avatar_url) as response:
@@ -86,69 +82,57 @@ class WelcomeSystem(commands.Cog):
             avatar = ImageOps.fit(avatar, mask.size, centering=(0.5, 0.5))
             avatar.putalpha(mask)
             
-            # Glow
-            glow_size = avatar_size + 40
+            glow_size = avatar_size + 10
             glow = Image.new("RGBA", (glow_size, glow_size), (0, 0, 0, 0))
             glow_draw = ImageDraw.Draw(glow)
-            glow_draw.ellipse((0, 0, glow_size, glow_size), fill=(255, 183, 197, 100))
-            glow = glow.filter(ImageFilter.GaussianBlur(15))
+            glow_draw.ellipse((0, 0, glow_size, glow_size), fill=(255, 255, 255, 50))
+            glow = glow.filter(ImageFilter.GaussianBlur(5))
             
-            # Rings
-            ring_size = avatar_size + 8
-            ring = Image.new("RGBA", (ring_size, ring_size), (0, 0, 0, 0))
-            ring_draw = ImageDraw.Draw(ring)
-            ring_draw.ellipse((0, 0, ring_size, ring_size), outline=(255, 255, 255, 255), width=4)
+            avatar_x = (W - avatar_size) // 2
+            avatar_y = 80
             
-            cx = W // 2
-            cy = panel_y + 50 + (avatar_size // 2) 
+            glow_x = (W - glow_size) // 2
+            glow_y = avatar_y - 5
             
-            background.paste(glow, (cx - glow_size//2, cy - glow_size//2), glow)
-            background.paste(avatar, (cx - avatar_size//2, cy - avatar_size//2), avatar)
-            background.paste(ring, (cx - ring_size//2, cy - ring_size//2), ring)
-
+            background.paste(glow, (glow_x, glow_y), glow)
+            background.paste(avatar, (avatar_x, avatar_y), avatar)
+            
         except Exception:
             pass
 
-        # Text
         try:
-            font_welcome = ImageFont.truetype(self.font_path_title, 50)
-            font_name = ImageFont.truetype(self.font_path_title, 40)
-            font_small = ImageFont.truetype(self.font_path_body, 28)
+            font_welcome = ImageFont.truetype(self.font_path_title, 70)
+            font_name = ImageFont.truetype(self.font_path_title, 60)
+            font_footer = ImageFont.truetype(self.font_path_body, 30)
         except:
             font_welcome = ImageFont.load_default()
             font_name = ImageFont.load_default()
-            font_small = ImageFont.load_default()
+            font_footer = ImageFont.load_default()
 
-        def draw_text_centered(text, y, font, color, glow_color=(0,0,0,150)):
+        def draw_centered_text(y_pos, text, font, color, shadow_color=(0,0,0), offset=(3,3)):
             bbox = draw.textbbox((0, 0), text, font=font)
             text_w = bbox[2] - bbox[0]
-            x = (W - text_w) / 2
+            x_pos = (W - text_w) / 2
             
-            # Shadow
-            draw.text((x+2, y+2), text, font=font, fill=glow_color)
-            draw.text((x, y), text, font=font, fill=color)
-            return y + (bbox[3] - bbox[1])
+            draw.text((x_pos + offset[0], y_pos + offset[1]), text, font=font, fill=shadow_color)
+            draw.text((x_pos, y_pos), text, font=font, fill=color)
+            return bbox[3] - bbox[1]
 
-        # Draw Text
-        text_y_start = panel_y + avatar_size + 70
+        current_y = 300
+        draw_centered_text(current_y, "WELCOME", font_welcome, (255, 255, 255))
         
-        draw_text_centered("WELCOME", text_y_start, font_welcome, (255, 255, 255))
+        current_y += 75
+        draw_centered_text(current_y, str(member.name), font_name, (255, 183, 197)) 
         
-        name_y = text_y_start + 60
-        draw_text_centered(str(member.name).upper(), name_y, font_name, (255, 183, 197))
-        
-        # Decorative Line
-        line_y = name_y + 60
-        draw.line([(W//2 - 50, line_y), (W//2 + 50, line_y)], fill=(255, 255, 255, 150), width=2)
-        
-        # Member Count
-        count_text = f"MEMBER #{len(member.guild.members)}"
-        draw_text_centered(count_text, line_y + 20, font_small, (200, 200, 200))
+        current_y += 70
+        member_text = f"Member #{len(member.guild.members)}"
+        draw_centered_text(current_y, member_text, font_footer, (200, 200, 200))
 
         buffer = io.BytesIO()
         background.save(buffer, format="PNG")
         buffer.seek(0)
-        return discord.File(buffer, filename="welcome_op.png")
+        
+        return discord.File(buffer, filename="welcome.png")
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
