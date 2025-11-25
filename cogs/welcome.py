@@ -1,34 +1,21 @@
 import discord
 from discord.ext import commands
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
 import io
 import aiohttp
 
 GUILD_ID = 1369681574294982716
-WELCOME_CHANNEL_ID = 1442722058298462258
+WELCOME_CHANNEL_ID = 1369681574744035422
 BACKGROUND_URL = "https://i.postimg.cc/c1BG1jBh/Your-Lie-in-April.jpg"
 
 class WelcomeSystem(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.font_path_title = "fonts/MonumentExtended-Regular.otf" 
-        self.font_path_body = "fonts/DancingScript.ttf"
-
-    def add_corners(self, im, rad):
-        circle = Image.new('L', (rad * 2, rad * 2), 0)
-        draw = ImageDraw.Draw(circle)
-        draw.ellipse((0, 0, rad * 2, rad * 2), fill=255)
-        alpha = Image.new('L', im.size, 255)
-        w, h = im.size
-        alpha.paste(circle.crop((0, 0, rad, rad)), (0, 0))
-        alpha.paste(circle.crop((0, rad, rad, rad * 2)), (0, h - rad))
-        alpha.paste(circle.crop((rad, 0, rad * 2, rad)), (w - rad, 0))
-        alpha.paste(circle.crop((rad, rad, rad * 2, rad * 2)), (w - rad, h - rad))
-        im.putalpha(alpha)
-        return im
+        self.font_path_bold = "arialbd.ttf"
+        self.font_path_reg = "arial.ttf"
 
     async def generate_welcome_card(self, member):
-        W, H = 1000, 500
+        W, H = 1000, 400
         
         try:
             async with self.bot.http_session.get(BACKGROUND_URL) as response:
@@ -37,14 +24,13 @@ class WelcomeSystem(commands.Cog):
             
             bg_ratio = background.width / background.height
             target_ratio = W / H
-            
             if bg_ratio > target_ratio:
                 new_height = H
                 new_width = int(new_height * bg_ratio)
             else:
                 new_width = W
                 new_height = int(new_width / bg_ratio)
-                
+            
             background = background.resize((new_width, new_height), Image.Resampling.LANCZOS)
             left = (background.width - W) / 2
             top = (background.height - H) / 2
@@ -52,23 +38,30 @@ class WelcomeSystem(commands.Cog):
             background = background.filter(ImageFilter.GaussianBlur(3))
             
         except Exception:
-            background = Image.new("RGBA", (W, H), (20, 20, 20, 255))
+            background = Image.new("RGBA", (W, H), (25, 25, 25, 255))
 
-        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(overlay)
-        draw.rectangle([(0, 0), (W, H)], fill=(0, 0, 0, 90))
-        background = Image.alpha_composite(background, overlay)
-
-        draw = ImageDraw.Draw(background)
+        gradient = Image.new('L', (W, H), color=0)
+        draw_grad = ImageDraw.Draw(gradient)
+        for x in range(W):
+            alpha = int(255 * (1 - (x / (W * 1.2))))
+            draw_grad.line([(x, 0), (x, H)], fill=alpha)
         
-        border_margin = 20
-        draw.rectangle(
-            [(border_margin, border_margin), (W - border_margin, H - border_margin)],
-            outline=(255, 255, 255, 100),
-            width=2
-        )
+        black_overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        black_draw = ImageDraw.Draw(black_overlay)
+        black_draw.rectangle([(0, 0), (W, H)], fill=(10, 10, 10))
+        black_overlay.putalpha(gradient)
+        
+        background = Image.alpha_composite(background, black_overlay)
+        
+        draw = ImageDraw.Draw(background)
 
-        avatar_size = 200
+        draw.line([(30, 30), (50, 30)], fill=(255, 183, 197), width=3)
+        draw.line([(30, 30), (30, 50)], fill=(255, 183, 197), width=3)
+        
+        draw.line([(W-30, H-30), (W-50, H-30)], fill=(255, 183, 197), width=3)
+        draw.line([(W-30, H-30), (W-30, H-50)], fill=(255, 183, 197), width=3)
+
+        avatar_size = 260
         try:
             avatar_url = member.display_avatar.with_format("png").url
             async with self.bot.http_session.get(avatar_url) as response:
@@ -81,58 +74,75 @@ class WelcomeSystem(commands.Cog):
             mask_draw.ellipse((0, 0, avatar_size, avatar_size), fill=255)
             avatar = ImageOps.fit(avatar, mask.size, centering=(0.5, 0.5))
             avatar.putalpha(mask)
-            
-            glow_size = avatar_size + 10
-            glow = Image.new("RGBA", (glow_size, glow_size), (0, 0, 0, 0))
+
+            glow = Image.new("RGBA", (avatar_size + 40, avatar_size + 40), (0, 0, 0, 0))
             glow_draw = ImageDraw.Draw(glow)
-            glow_draw.ellipse((0, 0, glow_size, glow_size), fill=(255, 255, 255, 50))
-            glow = glow.filter(ImageFilter.GaussianBlur(5))
+            glow_draw.ellipse((0, 0, avatar_size + 40, avatar_size + 40), fill=(0, 0, 0, 150))
+            glow = glow.filter(ImageFilter.GaussianBlur(15))
+
+            ring_size = avatar_size + 10
+            ring = Image.new("RGBA", (ring_size, ring_size), (0, 0, 0, 0))
+            ring_draw = ImageDraw.Draw(ring)
+            ring_draw.ellipse((0, 0, ring_size, ring_size), outline=(255, 255, 255, 200), width=3)
+            ring_draw.ellipse((6, 6, ring_size-6, ring_size-6), outline=(255, 183, 197, 255), width=2)
+
+            avatar_x = 60
+            avatar_y = (H - avatar_size) // 2
             
-            avatar_x = (W - avatar_size) // 2
-            avatar_y = 80
-            
-            glow_x = (W - glow_size) // 2
-            glow_y = avatar_y - 5
-            
-            background.paste(glow, (glow_x, glow_y), glow)
+            background.paste(glow, (avatar_x - 20, avatar_y - 20), glow)
             background.paste(avatar, (avatar_x, avatar_y), avatar)
+            background.paste(ring, (avatar_x - 5, avatar_y - 5), ring)
             
         except Exception:
             pass
 
+        text_x = 360
+        
         try:
-            font_welcome = ImageFont.truetype(self.font_path_title, 70)
-            font_name = ImageFont.truetype(self.font_path_title, 60)
-            font_footer = ImageFont.truetype(self.font_path_body, 30)
+            font_welcome = ImageFont.truetype(self.font_path_bold, 65)
+            font_name = ImageFont.truetype(self.font_path_bold, 55)
+            font_tag = ImageFont.truetype(self.font_path_reg, 24)
         except:
             font_welcome = ImageFont.load_default()
             font_name = ImageFont.load_default()
-            font_footer = ImageFont.load_default()
+            font_tag = ImageFont.load_default()
 
-        def draw_centered_text(y_pos, text, font, color, shadow_color=(0,0,0), offset=(3,3)):
-            bbox = draw.textbbox((0, 0), text, font=font)
-            text_w = bbox[2] - bbox[0]
-            x_pos = (W - text_w) / 2
+        draw.text((text_x + 3, 90 + 3), "WELCOME", font=font_welcome, fill=(0, 0, 0))
+        draw.text((text_x, 90), "WELCOME", font=font_welcome, fill=(255, 255, 255))
+
+        draw.line([(text_x, 165), (text_x + 100, 165)], fill=(255, 183, 197), width=4)
+
+        name_text = str(member.name).upper()
+        if len(name_text) > 15:
+            name_text = name_text[:15] + "..."
             
-            draw.text((x_pos + offset[0], y_pos + offset[1]), text, font=font, fill=shadow_color)
-            draw.text((x_pos, y_pos), text, font=font, fill=color)
-            return bbox[3] - bbox[1]
+        draw.text((text_x + 2, 185 + 2), name_text, font=font_name, fill=(0, 0, 0))
+        draw.text((text_x, 185), name_text, font=font_name, fill=(255, 183, 197))
 
-        current_y = 300
-        draw_centered_text(current_y, "WELCOME", font_welcome, (255, 255, 255))
+        member_text = f"MEMBER #{len(member.guild.members)}"
+        tag_bbox = draw.textbbox((0, 0), member_text, font=font_tag)
+        tag_w = tag_bbox[2] - tag_bbox[0]
+        tag_h = tag_bbox[3] - tag_bbox[1]
         
-        current_y += 75
-        draw_centered_text(current_y, str(member.name), font_name, (255, 183, 197)) 
+        tag_padding = 15
+        tag_rect = [
+            (text_x, 270), 
+            (text_x + tag_w + (tag_padding*2), 270 + tag_h + (tag_padding*2))
+        ]
         
-        current_y += 70
-        member_text = f"Member #{len(member.guild.members)}"
-        draw_centered_text(current_y, member_text, font_footer, (200, 200, 200))
+        tag_overlay = Image.new("RGBA", background.size, (0,0,0,0))
+        tag_draw = ImageDraw.Draw(tag_overlay)
+        tag_draw.rounded_rectangle(tag_rect, radius=20, fill=(255, 255, 255, 40), outline=(255, 255, 255, 100), width=1)
+        background = Image.alpha_composite(background, tag_overlay)
+        
+        draw = ImageDraw.Draw(background)
+        draw.text((text_x + tag_padding, 270 + tag_padding), member_text, font=font_tag, fill=(220, 220, 220))
 
         buffer = io.BytesIO()
         background.save(buffer, format="PNG")
         buffer.seek(0)
         
-        return discord.File(buffer, filename="welcome.png")
+        return discord.File(buffer, filename="welcome_card.png")
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
