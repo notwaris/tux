@@ -5,7 +5,7 @@ import io
 import aiohttp
 
 GUILD_ID = 1369681574294982716
-WELCOME_CHANNEL_ID = 1369681574744035422
+WELCOME_CHANNEL_ID = 1442722058298462258
 BACKGROUND_URL = "https://i.postimg.cc/c1BG1jBh/Your-Lie-in-April.jpg"
 
 class WelcomeSystem(commands.Cog):
