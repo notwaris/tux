@@ -10,7 +10,6 @@ from discord.ext import commands
 import yt_dlp
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
-# User Agent match karna zaroori hai to avoid 403
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 try:
@@ -31,11 +30,16 @@ class YTDL:
         "nocheckcertificate": True,
         "ignoreerrors": False,
         "logtostderr": False,
-        "cookiefile": "cookies.txt",  # Ensure cookies.txt is valid
+        "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
         "verbose": False,
         "youtube_include_dash_manifest": False,
-        "final_ext": "m4a"  # Force m4a/opus preference
+        "final_ext": "m4a",
+        "postprocessors": [{
+            'key': 'FFmpegExtractAudio',
+            'preferredcodec': 'opus',
+            'preferredquality': '192',
+        }],
     }
 
     @classmethod
@@ -44,10 +48,6 @@ class YTDL:
             return ydl.extract_info(query, download=False)
 
 def select_audio_url(info: Dict) -> str:
-    """
-    Strict selector to avoid HLS/m3u8/Manifest URLs.
-    Returns the best direct HTTP stream.
-    """
     if not info:
         return ""
         
@@ -60,30 +60,25 @@ def select_audio_url(info: Dict) -> str:
         protocol = f.get("protocol") or ""
         acodec = f.get("acodec") or "none"
         
-        # 1. Skip if no audio
         if acodec == "none":
             continue
             
-        # 2. STRICT FILTER: Skip m3u8, manifests, and DASH
         if "m3u8" in url or "manifest" in url or ".mpd" in url:
             continue
-        if "m3u8" in protocol or "dash" in protocol:
+        if "m3u8" in protocol or "dash" in protocol or "http_dash" in protocol:
             continue
             
-        # 3. Score based on bitrate (abr)
         abr = f.get("abr") or f.get("tbr") or 0
         score = float(abr)
         
-        # Prefer webm/opus or m4a/aac containers for better direct streaming
         ext = f.get("ext") or ""
         if ext in ["webm", "m4a"]:
-            score += 10  # Bonus for friendly formats
+            score += 10
             
         if score > best_score:
             best_score = score
             best_url = url
             
-    # Fallback: If no direct stream found, check if 'url' key exists directly (rare case)
     if not best_url and "url" in info:
         raw_url = info["url"]
         if "m3u8" not in raw_url and "manifest" not in raw_url:
@@ -114,7 +109,6 @@ class Track:
     def from_info(cls, info: Dict, requester: discord.Member = None) -> "Track":
         title = info.get("title") or "Unknown Track"
         webpage = info.get("webpage_url") or ""
-        # Use the strict selector
         audio = select_audio_url(info)
         thumbnail = info.get("thumbnail") or ""
         duration = info.get("duration")
@@ -180,7 +174,8 @@ class GuildPlayer:
                         new_url, 
                         self.last_track.requester
                     )
-                    return track
+                    if track.audio_url:
+                        return track
         except Exception:
             return None
         return None
@@ -188,6 +183,7 @@ class GuildPlayer:
     async def _player_loop(self):
         while True:
             self.next_event.clear()
+            
             try:
                 if self.looping and self.current:
                     track = self.current
@@ -196,6 +192,12 @@ class GuildPlayer:
                         autoplaying_track = await self.fetch_autoplay_track()
                         if autoplaying_track:
                             await self.queue.put(autoplaying_track)
+                            ctx = self.last_track.requester.dm_channel or await self.last_track.requester.create_dm()
+                            await ctx.send(f"📻 Autoplay: Now playing **{autoplaying_track.title}**")
+                        else:
+                            self.autoplay = False
+                            ctx = self.last_track.requester.dm_channel or await self.last_track.requester.create_dm()
+                            await ctx.send("❌ Autoplay failed to find a unique related song, disabling.")
                     
                     track = await asyncio.wait_for(self.queue.get(), timeout=300)
             except asyncio.TimeoutError:
@@ -212,16 +214,13 @@ class GuildPlayer:
                 self.current = None
                 return
             
-            # If audio URL is empty/failed resolution, skip
             if not track.audio_url:
-                print(f"[ERROR] No valid audio URL for {track.title}")
                 self.current = None
                 continue
 
             try:
                 source = await self._make_source(track)
-            except Exception as e:
-                print(f"[ERROR] Could not play {track.title}: {e}")
+            except Exception:
                 self.current = None
                 continue
 
@@ -237,10 +236,8 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        # Small buffer wait
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(10.0)
         
-        # Heavy reconnect options for 403 prevention
         ffmpeg_options = {
             'before_options': (
                 f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 '
@@ -330,13 +327,10 @@ class Music(commands.Cog):
             img.paste(overlay, (0, 0), overlay)
             art_size = 320
             main_thumb = ImageOps.fit(thumb_img, (art_size, art_size), centering=(0.5, 0.5))
-            
-            # Manual rounded corners since add_corners was causing issues in some PIL versions
             mask = Image.new('L', (art_size, art_size), 0)
             mask_draw = ImageDraw.Draw(mask)
             mask_draw.rounded_rectangle((0, 0, art_size, art_size), radius=30, fill=255)
             main_thumb.putalpha(mask)
-            
             img.paste(main_thumb, (40, 40), main_thumb)
         
         draw = ImageDraw.Draw(img)
@@ -396,7 +390,9 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         msg = "Queue is empty." if player.queue.empty() and not player.current else ""
         if player.current:
-            msg = f"▶ **Now:** {player.current.title}\n"
+            loop_status = " (Looping)" if player.looping else ""
+            auto_status = " (Autoplay ON)" if player.autoplay else ""
+            msg = f"▶ **Now:** {player.current.title}{loop_status}{auto_status}\n"
         if not player.queue.empty():
             msg += "**Next:**\n"
             temp = []
@@ -404,7 +400,7 @@ class Music(commands.Cog):
                 t = await player.queue.get()
                 temp.append(t)
                 msg += f"`{i+1}.` {t.title}\n"
-            for t in temp: await player.queue.put(t) # Put back
+            for t in temp: await player.queue.put(t)
         await ctx.send(msg)
 
     @commands.command()
@@ -415,18 +411,18 @@ class Music(commands.Cog):
     async def resume(self, ctx):
         if ctx.guild.voice_client: ctx.guild.voice_client.resume()
 
-    @commands.command()
+    @commands.command(aliases=["dc", "leave"])
     async def stop(self, ctx):
         await self.get_player(ctx.guild).stop()
         await ctx.send("👋 Stopped.")
 
     @commands.command()
-    async def autoplay(self, ctx):
+    async def autoplay(self, ctx: commands.Context):
         player = self.get_player(ctx.guild)
         player.autoplay = not player.autoplay
         await ctx.send(f"📻 Autoplay **{'Enabled' if player.autoplay else 'Disabled'}**")
 
-    @commands.command()
+    @commands.command(aliases=["l"])
     async def loop(self, ctx):
         player = self.get_player(ctx.guild)
         player.looping = not player.looping
