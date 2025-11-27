@@ -3,11 +3,12 @@ import asyncio
 import contextlib
 import io
 import aiohttp
-from typing import Dict, Optional
+import collections
+from typing import Dict, Optional, List
 from dataclasses import dataclass
 from discord.ext import commands
 import yt_dlp
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -83,6 +84,7 @@ class Track:
     webpage_url: str
     audio_url: str
     thumbnail: str
+    video_id: str
     duration: Optional[int] = None
     requester: Optional[discord.Member] = None
 
@@ -93,7 +95,8 @@ class Track:
         audio = select_audio_url(info)
         thumbnail = info.get("thumbnail") or ""
         duration = info.get("duration")
-        return cls(title, webpage, audio, thumbnail, duration, requester)
+        video_id = info.get("id")
+        return cls(title, webpage, audio, thumbnail, video_id, duration, requester)
 
     @classmethod
     def from_query(cls, query: str, requester: discord.Member = None) -> "Track":
@@ -108,9 +111,12 @@ class GuildPlayer:
         self.bot = bot
         self.queue: asyncio.Queue[Track] = asyncio.Queue()
         self.current: Optional[Track] = None
+        self.last_track: Optional[Track] = None
         self.next_event = asyncio.Event()
         self.looping = False
+        self.autoplay = False
         self.volume = 1.0
+        self.history = collections.deque(maxlen=20)
         self._task: Optional[asyncio.Task] = None
 
     async def ensure_voice(self, channel: discord.VoiceChannel):
@@ -127,19 +133,64 @@ class GuildPlayer:
         if not self._task or self._task.done():
             self._task = asyncio.create_task(self._player_loop())
 
+    async def fetch_autoplay_track(self) -> Optional[Track]:
+        if not self.last_track:
+            return None
+        
+        try:
+            info = await self.bot.loop.run_in_executor(
+                None, 
+                YTDL.extract, 
+                self.last_track.webpage_url
+            )
+            
+            related_videos = info.get('related_videos', [])
+            if not related_videos:
+                return None
+                
+            for video in related_videos:
+                video_id = video.get('id')
+                if not video_id:
+                    continue
+                    
+                if video_id not in self.history and video_id != self.last_track.video_id:
+                    new_url = f"https://www.youtube.com/watch?v={video_id}"
+                    track = await self.bot.loop.run_in_executor(
+                        None, 
+                        Track.from_query, 
+                        new_url, 
+                        self.last_track.requester
+                    )
+                    return track
+                    
+        except Exception:
+            return None
+            
+        return None
+
     async def _player_loop(self):
         while True:
             self.next_event.clear()
+            
             try:
                 if self.looping and self.current:
                     track = self.current
                 else:
+                    if self.queue.empty() and self.autoplay and self.last_track:
+                        autoplaying_track = await self.fetch_autoplay_track()
+                        if autoplaying_track:
+                            await self.queue.put(autoplaying_track)
+                    
                     track = await asyncio.wait_for(self.queue.get(), timeout=300)
             except asyncio.TimeoutError:
                 await self.stop()
                 return
             
             self.current = track
+            self.last_track = track
+            if track.video_id:
+                self.history.append(track.video_id)
+
             vc = self.guild.voice_client
             if not vc:
                 self.current = None
@@ -147,8 +198,7 @@ class GuildPlayer:
             
             try:
                 source = await self._make_source(track)
-            except Exception as e:
-                print(f"[ERROR] Could not play {track.title}: {e}")
+            except Exception:
                 self.current = None
                 continue
 
@@ -164,7 +214,7 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        await asyncio.sleep(10)
+        await asyncio.sleep(2)
         
         ffmpeg_options = {
             'before_options': f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -user_agent "{USER_AGENT}"',
@@ -193,6 +243,9 @@ class GuildPlayer:
                 pass
         self.current = None
         self.looping = False
+        self.autoplay = False
+        self.last_track = None
+        self.history.clear()
         while not self.queue.empty():
             try:
                 self.queue.get_nowait()
@@ -279,9 +332,7 @@ class Music(commands.Cog):
             img.paste(main_thumb, (40, 40), main_thumb)
         
         draw = ImageDraw.Draw(img)
-        
         text_x = 400
-        
         draw.text((text_x, 50), status_text.upper(), font=self.font_small, fill=(255, 100, 100))
         
         title = track.title
@@ -289,10 +340,8 @@ class Music(commands.Cog):
             title = title[:28] + "..."
         
         draw.text((text_x, 90), title, font=self.font_title, fill=(255, 255, 255))
-        
         req_name = track.requester.display_name if track.requester else "Auto"
         draw.text((text_x, 180), f"Requested by {req_name}", font=self.font_detail, fill=(200, 200, 200))
-        
         duration = format_duration(track.duration)
         draw.text((text_x, 230), f"Duration: {duration}", font=self.font_detail, fill=(200, 200, 200))
         
@@ -300,7 +349,6 @@ class Music(commands.Cog):
         bar_y = 320
         bar_w = 550
         bar_h = 8
-        
         draw.rectangle((bar_x, bar_y, bar_x + bar_w, bar_y + bar_h), fill=(60, 60, 60), width=0)
         draw.rectangle((bar_x, bar_y, bar_x + (bar_w // 3), bar_y + bar_h), fill=(255, 255, 255), width=0)
         draw.ellipse((bar_x + (bar_w // 3) - 6, bar_y - 2, bar_x + (bar_w // 3) + 6, bar_y + 10), fill=(255, 255, 255))
@@ -314,7 +362,6 @@ class Music(commands.Cog):
     async def join(self, ctx: commands.Context):
         if not ctx.author.voice or not ctx.author.voice.channel:
             return await ctx.send("❌ You must be in a voice channel.")
-        
         player = self.get_player(ctx.guild)
         try:
             await player.ensure_voice(ctx.author.voice.channel)
@@ -326,7 +373,6 @@ class Music(commands.Cog):
     async def play(self, ctx: commands.Context, *, query: str):
         if not ctx.author.voice or not ctx.author.voice.channel:
             return await ctx.send("❌ Join a voice channel first.")
-        
         player = self.get_player(ctx.guild)
         try:
             await player.ensure_voice(ctx.author.voice.channel)
@@ -334,7 +380,6 @@ class Music(commands.Cog):
             return await ctx.send("❌ Connection timed out.")
         
         msg = await ctx.send(f"🔍 **Searching:** `{query}`...")
-        
         try:
             track = await self.bot.loop.run_in_executor(None, Track.from_query, query, ctx.author)
         except Exception as e:
@@ -344,7 +389,6 @@ class Music(commands.Cog):
             return await msg.edit(content="❌ Could not resolve audio stream.")
             
         await player.add(track)
-        
         status = "NOW PLAYING" if player.current is None else "QUEUED"
         img_file = await self.generate_track_image(track, status)
         await msg.delete()
@@ -398,7 +442,6 @@ class Music(commands.Cog):
                 msg += f"\n*...and {count - 11} more*"
             for t in copy_list:
                 await player.queue.put(t)
-        
         await ctx.send(msg)
 
     @commands.command(aliases=["np"])
@@ -406,7 +449,6 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         if not player.current:
             return await ctx.send("❌ Nothing is playing.")
-        
         status = "NOW PLAYING (LOOP)" if player.looping else "NOW PLAYING"
         img_file = await self.generate_track_image(player.current, status)
         await ctx.send(file=img_file)
@@ -416,11 +458,9 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         if not 0 <= vol <= 100:
             return await ctx.send("❌ Volume must be between 0 and 100.")
-        
         player.volume = vol / 100
         if ctx.guild.voice_client and ctx.guild.voice_client.source:
             ctx.guild.voice_client.source.volume = player.volume
-            
         await ctx.send(f"🔊 Volume set to **{vol}%**")
 
     @commands.command(aliases=["l"])
@@ -428,10 +468,16 @@ class Music(commands.Cog):
         player = self.get_player(ctx.guild)
         if not player.current:
              return await ctx.send("❌ Nothing playing to loop.")
-        
         player.looping = not player.looping
         status = "Enabled" if player.looping else "Disabled"
         await ctx.send(f"🔁 Loop **{status}**")
+
+    @commands.command()
+    async def autoplay(self, ctx: commands.Context):
+        player = self.get_player(ctx.guild)
+        player.autoplay = not player.autoplay
+        status = "Enabled" if player.autoplay else "Disabled"
+        await ctx.send(f"📻 Autoplay **{status}**")
 
     @commands.command(aliases=["dc", "leave"])
     async def stop(self, ctx: commands.Context):
