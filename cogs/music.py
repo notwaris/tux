@@ -31,7 +31,8 @@ class YTDL:
         "logtostderr": False,
         "cookiefile": "cookies.txt",
         "user_agent": USER_AGENT,
-        "verbose": True
+        "verbose": False,
+        "youtube_include_dash_manifest": False
     }
 
     @classmethod
@@ -44,18 +45,27 @@ def select_audio_url(info: Dict) -> str:
         return ""
     if "url" in info and info.get("is_live"):
         return info["url"]
+    
     formats = info.get("formats") or []
     best_url = info.get("url") or ""
     best_score = -1
+    
     for f in formats:
         acodec = f.get("acodec") or ""
         if acodec == "none":  
             continue
+            
+        protocol = f.get("protocol") or ""
+        if "m3u8" in protocol:
+            continue
+            
         abr = f.get("abr") or f.get("tbr") or 0
         score = float(abr)
-        if score > best_score and f.get("protocol"):
+        
+        if score > best_score:
             best_score = score
             best_url = f.get("url") or best_url
+            
     return best_url
 
 def format_duration(seconds: Optional[int]) -> str:
@@ -154,10 +164,10 @@ class GuildPlayer:
             await asyncio.sleep(0.1)
 
     async def _make_source(self, track: Track) -> discord.AudioSource:
-        await asyncio.sleep(5)
+        await asyncio.sleep(10)
         
         ffmpeg_options = {
-            'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
+            'before_options': f'-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -user_agent "{USER_AGENT}"',
             'options': '-vn -b:a 320k -ar 48000 -ac 2 -bufsize 6000k',
             'executable': 'ffmpeg'
         }
