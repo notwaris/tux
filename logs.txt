@@ -1,0 +1,91 @@
+0|kaori  | [2025-11-27 08:07:23] [INFO    ] discord.voice_state: Connecting to voice...
+0|kaori  | [2025-11-27 08:07:23] [INFO    ] discord.voice_state: Starting
+voice handshake... (connection attempt 1)
+0|kaori  | [2025-11-27 08:07:24] [INFO    ] discord.voice_state: Voice handshake complete. Endpoint found: c-bom06-2193a71b.discord.media:2053
+0|kaori  | [2025-11-27 08:07:25] [INFO    ] discord.voice_state: Voice connection complete.
+0|kaori  | [debug] Encodings: locale UTF-8, fs utf-8, pref UTF-8, out utf-8 (No ANSI), error utf-8 (No ANSI), screen utf-8 (No ANSI)
+0|kaori  | [debug] yt-dlp version nightly@2025.11.23.005251 from yt-dlp/yt-dlp-nightly-builds [715af0c63] (pip) API
+0|kaori  | [debug] params: {'format': 'bestaudio/best', 'noplaylist': True, 'default_search': 'ytsearch', 'quiet': True, 'no_warnings': True, 'skip_download': True, 'source_address': '0.0.0.0', 'extract_flat': False, 'nocheckcertificate': True, 'ignoreerrors': False, 'logtostderr': False, 'cookiefile': 'cookies.txt', 'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'verbose': True, 'js_runtimes': {'deno': {}}, 'remote_components': set(), 'compat_opts': set(), 'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36', 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-us,en;q=0.5', 'Sec-Fetch-Mode': 'navigate'}}
+0|kaori  | [debug] Python 3.12.3 (CPython x86_64 64bit) - Linux-6.14.0-1015-aws-x86_64-with-glibc2.39 (OpenSSL 3.0.13 30 Jan 2024, glibc 2.39)
+0|kaori  | [debug] exe versions: ffmpeg 6.1.1 (setts), ffprobe 6.1.1
+0|kaori  | [debug] Optional libraries: Cryptodome-3.23.0, brotli-1.2.0, certifi-2025.11.12, mutagen-1.47.0, requests-2.32.5, sqlite3-3.45.1, urllib3-2.5.0, websockets-15.0.1, yt_dlp_ejs-0.3.1
+0|kaori  | [debug] JS runtimes: none
+0|kaori  | [debug] Proxy map: {}
+0|kaori  | [debug] Request Handlers: urllib, requests, websockets
+0|kaori  | [debug] Plugin directories: none
+0|kaori  | [debug] Loaded 1853 extractors
+0|kaori  | [generic] Extracting URL: Sapphire
+0|kaori  | [debug] [youtube:search] Found YouTube account cookies
+0|kaori  | [youtube:search] Extracting URL: ytsearch:Sapphire
+0|kaori  | [download] Downloading playlist: Sapphire
+0|kaori  | [youtube:search] query "Sapphire": Downloading web client config
+0|kaori  | [youtube:search] query "Sapphire" page 1: Downloading API JSON
+0|kaori  | [youtube:search] Playlist Sapphire: Downloading 1 items of 1
+0|kaori  | [debug] The information of all playlist entries will be held in memory
+0|kaori  | [download] Downloading item 1 of 1
+0|kaori  | [debug] [youtube] Found YouTube account cookies
+0|kaori  | [debug] [youtube] [pot] PO Token Providers: none
+0|kaori  | [debug] [youtube] [pot] PO Token Cache Providers: memory
+0|kaori  | [debug] [youtube] [pot] PO Token Cache Spec Providers: webpo
+0|kaori  | [debug] [youtube] [jsc] JS Challenge Providers: bun (unavailable), deno (unavailable), node (unavailable), quickjs (unavailable)
+0|kaori  | [youtube] Extracting URL: https://www.youtube.com/watch?v=JgDNFQ2RaLQ
+0|kaori  | [youtube] JgDNFQ2RaLQ: Downloading webpage
+0|kaori  | [youtube] JgDNFQ2RaLQ: Downloading tv downgraded player API JSON
+0|kaori  | [youtube] JgDNFQ2RaLQ: Downloading web safari player API JSON
+0|kaori  | [debug] [youtube] JgDNFQ2RaLQ: Detected a 15s ad for web_safari0|kaori  | [debug] [youtube] JgDNFQ2RaLQ: Detected a 15s ad for web
+0|kaori  | [youtube] JgDNFQ2RaLQ: Downloading m3u8 information
+0|kaori  | [debug] Sort order given by extractor: quality, res, fps, hdr:12, source, vcodec, channels, acodec, lang, proto
+0|kaori  | [debug] Formats sorted by: hasvid, ie_pref, quality, res, fps,
+hdr:12(7), source, vcodec, channels, acodec, lang, proto, size, br, asr, vext, aext, hasaud, id
+0|kaori  | [download] Finished downloading playlist: Sapphire
+0|kaori  | [2025-11-27 08:07:35] [ERROR   ] discord.player: Probe 'native' using 'ffmpeg' failed, trying fallback
+0|kaori  | Traceback (most recent call last):
+0|kaori  |   File "/home/ubuntu/kaori/venv/lib/python3.12/site-packages/discord/player.py", line 591, in probe
+0|kaori  |     codec, bitrate = await loop.run_in_executor(None, lambda: probefunc(source, executable))
+0|kaori  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+0|kaori  |   File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+0|kaori  |     result = self.fn(*self.args, **self.kwargs)
+0|kaori  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+0|kaori  |   File "/home/ubuntu/kaori/venv/lib/python3.12/site-packages/discord/player.py", line 591, in <lambda>
+0|kaori  |     codec, bitrate = await loop.run_in_executor(None, lambda: probefunc(source, executable))
+0|kaori  |                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+0|kaori  |   File "/home/ubuntu/kaori/venv/lib/python3.12/site-packages/discord/player.py", line 617, in _probe_codec_native
+0|kaori  |     output = subprocess.check_output(args, timeout=20)
+0|kaori  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+0|kaori  |   File "/usr/lib/python3.12/subprocess.py", line 466, in check_output
+0|kaori  |     return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+0|kaori  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+0|kaori  |   File "/usr/lib/python3.12/subprocess.py", line 571, in run
+0|kaori  |     raise CalledProcessError(retcode, process.args,
+0|kaori  | subprocess.CalledProcessError: Command '['ffprobe', '-v', 'quiet', '-print_format', 'json', '-show_streams', '-select_streams', 'a:0', 'https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1764252449/ei/wQYoabS8K_rYkucPx9vcyQc/ip/34.231.20.32/id/2600cd150d9168b4/itag/96/source/youtube/requiressl/yes/ratebypass/yes/pfa/1/sgoap/clen%3D2968059%3Bdur%3D183.344%3Bgir%3Dyes%3Bitag%3D140%3Blmt%3D1749626649879086/sgovp/clen%3D82552280%3Bdur%3D183.280%3Bgir%3Dyes%3Bitag%3D137%3Blmt%3D1749660710978238/rqh/1/hls_chunk_host/rr5---sn-p5qlsndk.googlevideo.com/xpc/EgVo2aDSNQ%3D%3D/met/1764230849,/mh/D-/mm/31,26/mn/sn-p5qlsndk,sn-ab5sznzy/ms/au,onr/mv/u/mvi/5/pl/20/rms/au,au/force_finished/1/pcm2/yes/gcr/us/siu/1/bui/AdEuB5SlFIg5pF97zeSd00usJLIV9kQ5Zsu3SvpWy6vz1HRwcQOxkW3YFEyQthPyKRbP5UEWYA/spc/6b0G_FAaO020cAGQe-PoT83WCuI9Gp-JoYYbb8iTp_-CYPH1MiGxs0SvhDs1PJOfwVEyrTDE4J3mffSmTSqpr3EB/vprv/1/playlist_type/CLEAN/dover/11/txp/4532534/mt/1764229500/fvip/5/keepalive/yes/fexp/51355912,51552689,51565116,51565681,51580968/sparams/expire,ei,ip,id,itag,source,requiressl,ratebypass,pfa,sgoap,sgovp,rqh,xpc,force_finished,pcm2,gcr,siu,bui,spc,vprv,playlist_type/sig/AJfQdSswRQIgRQFRoTcSaAhPecouJc8f-TjDnJqfPmhFH9tAv4JV-mcCIQC5HfubVL-9hiAecUQecDTJGV3YomYJW0dutqBCg5wr7A%3D%3D/lsparams/hls_chunk_host,met,mh,mm,mn,ms,mv,mvi,pl,rms/lsig/APaTxxMwRQIgTpiy0nBmHpKGcHwBKNx3gZG4V8Xn-tYn1JGuhftDb_4CIQDf9SG8WChoT-sjmsxilzl6n3zz66y8C_CoC15Y2YsU8g%3D%3D/playlist/index.m3u8']' returned non-zero exit status 1.
+0|kaori  | [https @ 0x558919923dc0] HTTP error 403 Forbidden
+0|kaori  | [hls @ 0x558919548100] Failed to open segment 0 of playlist 0
+0|kaori  | [hls @ 0x558919548100] Segment 0 of playlist 0 failed too many
+times, skipping
+0|kaori  | [https @ 0x55891993e200] HTTP error 403 Forbidden
+0|kaori  | [hls @ 0x558919548100] Failed to open segment 1 of playlist 0
+0|kaori  | [hls @ 0x558919548100] Segment 1 of playlist 0 failed too many
+times, skipping
+0|kaori  | [https @ 0x558919a00740] HTTP error 403 Forbidden
+0|kaori  | [hls @ 0x558919548100] Failed to open segment 2 of playlist 0
+0|kaori  | [hls @ 0x558919548100] Segment 2 of playlist 0 failed too many
+times, skipping
+0|kaori  | [https @ 0x558919b7fa00] HTTP error 403 Forbidden
+0|kaori  | [hls @ 0x558919548100]
+0|kaori  | Failed to open segment 3 of playlist 0
+0|kaori  | [hls @ 0x558919548100]
+0|kaori  | Segment 3 of playlist 0 failed too many times, skipping
+0|kaori  | [https @ 0x55891996c500] HTTP error 403 Forbidden
+0|kaori  | [hls @ 0x558919548100]
+0|kaori  | Failed to open segment 4 of playlist 0
+0|kaori  | [hls @ 0x558919548100] Segment 4 of playlist 0 failed too many
+times, skipping
+0|kaori  | [https @ 0x558919bdb540] HTTP error 403 Forbidden
+0|kaori  | [hls @ 0x558919548100] Failed to open segment 5 of playlist 0
+0|kaori  | [hls @ 0x558919548100] Segment 5 of playlist 0 failed too many
+times, skipping
+0|kaori  | [hls @ 0x558919548100] Error when loading first segment 'https://rr5---sn-p5qlsndk.googlevideo.com/videoplayback/id/2600cd150d9168b4/itag/96/source/youtube/expire/1764252449/ei/wQYoabS8K_rYkucPx9vcyQc/ip/34.231.20.32/requiressl/yes/ratebypass/yes/pfa/1/sgoap/clen%3D2968059%3Bdur%3D183.344%3Bgir%3Dyes%3Bitag%3D140%3Blmt%3D1749626649879086/sgovp/clen%3D82552280%3Bdur%3D183.280%3Bgir%3Dyes%3Bitag%3D137%3Blmt%3D1749660710978238/rqh/1/hls_chunk_host/rr5---sn-p5qlsndk.googlevideo.com/xpc/EgVo2aDSNQ%3D%3D/met/1764230849,/mh/D-/mm/31,26/mn/sn-p5qlsndk,sn-ab5sznzy/ms/au,onr/mv/u/mvi/5/pl/20/rms/au,au/force_finished/1/pcm2/yes/gcr/us/siu/1/bui/AdEuB5SlFIg5pF97zeSd00usJLIV9kQ5Zsu3SvpWy6vz1HRwcQOxkW3YFEyQthPyKRbP5UEWYA/spc/6b0G_FAaO020cAGQe-PoT83WCuI9Gp-JoYYbb8iTp_-CYPH1MiGxs0SvhDs1PJOfwVEyrTDE4J3mffSmTSqpr3EB/vprv/1/playlist_type/CLEAN/txp/4532534/mt/1764229500/fvip/5/keepalive/yes/fexp/51355912,51552689,51565116,51565681,51580968/sparams/expire,ei,ip,id,itag,source,requiressl,ratebypass,pfa,sgoap,sgovp,rqh,xpc,force_finished,pcm2,gcr,siu,bui,spc,vprv,playlist_type/sig/AJfQdSswRQIgRQFRoTcSaAhPecouJc8f-TjDnJqfPmhFH9tAv4JV-mcCIQC5HfubVL-9hiAecUQecDTJGV3YomYJW0dutqBCg5wr7A%3D%3D/lsparams/hls_chunk_host,met,mh,mm,mn,ms,mv,mvi,pl,rms/lsig/APaTxxMwRQIgTpiy0nBmHpKGcHwBKNx3gZG4V8Xn-tYn1JGuhftDb_4CIQDf9SG8WChoT-sjmsxilzl6n3zz66y8C_CoC15Y2YsU8g%3D%3D/playlist/index.m3u8/govp/slices%3D0-1938673/goap/slices%3D0-163007/begin/0/len/6560/gosq/0/file/seg.ts'
+0|kaori  | [in#0 @ 0x558919548000] Error opening input: Invalid data found when processing input
+0|kaori  | Error opening input file https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1764252449/ei/wQYoabS8K_rYkucPx9vcyQc/ip/34.231.20.32/id/2600cd150d9168b4/itag/96/source/youtube/requiressl/yes/ratebypass/yes/pfa/1/sgoap/clen%3D2968059%3Bdur%3D183.344%3Bgir%3Dyes%3Bitag%3D140%3Blmt%3D1749626649879086/sgovp/clen%3D82552280%3Bdur%3D183.280%3Bgir%3Dyes%3Bitag%3D137%3Blmt%3D1749660710978238/rqh/1/hls_chunk_host/rr5---sn-p5qlsndk.googlevideo.com/xpc/EgVo2aDSNQ%3D%3D/met/1764230849,/mh/D-/mm/31,26/mn/sn-p5qlsndk,sn-ab5sznzy/ms/au,onr/mv/u/mvi/5/pl/20/rms/au,au/force_finished/1/pcm2/yes/gcr/us/siu/1/bui/AdEuB5SlFIg5pF97zeSd00usJLIV9kQ5Zsu3SvpWy6vz1HRwcQOxkW3YFEyQthPyKRbP5UEWYA/spc/6b0G_FAaO020cAGQe-PoT83WCuI9Gp-JoYYbb8iTp_-CYPH1MiGxs0SvhDs1PJOfwVEyrTDE4J3mffSmTSqpr3EB/vprv/1/playlist_type/CLEAN/dover/11/txp/4532534/mt/1764229500/fvip/5/keepalive/yes/fexp/51355912,51552689,51565116,51565681,51580968/sparams/expire,ei,ip,id,itag,source,requiressl,ratebypass,pfa,sgoap,sgovp,rqh,xpc,force_finished,pcm2,gcr,siu,bui,spc,vprv,playlist_type/sig/AJfQdSswRQIgRQFRoTcSaAhPecouJc8f-TjDnJqfPmhFH9tAv4JV-mcCIQC5HfubVL-9hiAecUQecDTJGV3YomYJW0dutqBCg5wr7A%3D%3D/lsparams/hls_chunk_host,met,mh,mm,mn,ms,mv,mvi,pl,rms/lsig/APaTxxMwRQIgTpiy0nBmHpKGcHwBKNx3gZG4V8Xn-tYn1JGuhftDb_4CIQDf9SG8WChoT-sjmsxilzl6n3zz66y8C_CoC15Y2YsU8g%3D%3D/playlist/index.m3u8.
+0|kaori  | Error opening input files: Invalid data found when processing input
+0|kaori  | [2025-11-27 08:07:36] [INFO    ] discord.player: ffmpeg process 619454 successfully terminated with return code of 183.
