@@ -4,3 +4,4 @@ aiohttp
 pillow
 PyNaCl
 jishaku
+yt-dlp
