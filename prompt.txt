@@ -1,0 +1,146 @@
+IMPORTANT CLARIFICATION.
+
+The existing Go resolver configuration MUST remain EXACTLY as it is.
+Do NOT modify, refactor, or touch resolver env variables or code.
+
+The Rust audio service must ALIGN with the existing resolver configuration,
+not create a separate or conflicting config system.
+
+====================================================
+CONFIGURATION RULE
+====================================================
+
+- Resolver (Go) env configuration stays UNCHANGED.
+- Rust audio service must use the SAME `.env` file.
+- Rust must ONLY ADD its own variables.
+- Resolver variables must NOT be renamed, removed, or reinterpreted.
+
+Resolver config = source of truth.
+Rust config = extension only.
+
+====================================================
+EXISTING RESOLVER (DO NOT TOUCH)
+====================================================
+
+Whatever env variables the resolver already uses:
+- Keep them exactly the same
+- Do not duplicate them
+- Do not wrap them
+- Do not change their meaning
+
+====================================================
+RUST AUDIO SERVICE (ADD ONLY THESE)
+====================================================
+
+The Rust audio service may ADD and read ONLY these new env variables:
+
+AUDIO_BIND_HOST=0.0.0.0
+AUDIO_BIND_PORT=2333
+
+AUDIO_BUFFER_MS=100
+AUDIO_PRELOAD_MS=500
+AUDIO_MAX_WORKERS=4
+AUDIO_IDLE_TIMEOUT_SEC=300
+
+MESH_BASE_URL=http://localhost:5000
+MESH_RESOLVE_TIMEOUT_MS=3000
+
+====================================================
+LOGGING RULES (MANDATORY)
+====================================================
+
+Logging MUST be environment-configurable and CONSISTENT across services.
+
+1) Rust audio service MUST read logging config from env.
+2) Do NOT hardcode log levels.
+3) Logging style must match resolver (structured, production-grade).
+
+The Rust audio service MUST support these env variables:
+
+AUDIO_LOG_LEVEL=info
+AUDIO_LOG_FORMAT=json
+AUDIO_LOG_TARGET=stdout
+
+4) Logs MUST include a shared project identity field.
+
+====================================================
+SHARED PROJECT ID (IMPORTANT)
+====================================================
+
+Both resolver and Rust audio service MUST use a shared project identifier
+so logs clearly belong to the SAME system.
+
+Add support for this env variable:
+
+PROJECT_NAME=mesh
+
+- Rust audio service MUST include `project=mesh` in every log entry
+- Resolver already identifies itself as mesh (do not change it)
+- This is ONLY for observability and cohesion
+
+This is REQUIRED to avoid “two separate services” vibe.
+
+====================================================
+CONTROL SERVER (MANDATORY FIX)
+====================================================
+
+The current control server implementation MUST be fixed.
+
+The following is NOT acceptable:
+- Placeholder TCP server
+- Accepting connections without reading data
+- No protocol definition
+- No timeouts
+- No limits
+- No error responses
+
+====================================================
+CONTROL SERVER REQUIREMENTS
+====================================================
+
+1) Implement a REAL, minimal protocol:
+- Line-based, UTF-8
+- `\n` delimited commands
+
+2) Each connection MUST:
+- Read input
+- Parse commands
+- Execute against GuildManager
+- Write explicit responses
+
+Responses:
+- OK
+- ERR <reason>
+
+3) Safety requirements:
+- Read timeout
+- Idle timeout
+- Max command length
+- Max concurrent connections
+- Graceful shutdown
+
+If not fully implemented:
+- Control server MUST be disabled by default
+- No silent placeholders allowed
+
+====================================================
+IMPLEMENTATION RULES
+====================================================
+
+- Rust must read env vars using std::env
+- Provide sane defaults if optional values are missing
+- Fail fast if REQUIRED audio vars are invalid
+- Do NOT introduce a second .env file
+- Do NOT introduce separate config domains
+
+====================================================
+FINAL NOTE
+====================================================
+
+The resolver is already correct.
+Do not improve it.
+Do not clean it.
+Do not touch it.
+
+Only make the Rust audio service adapt to it and feel like part of
+the SAME project.
